@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react'
+import { JUNCTION } from '../config.js'
+
+const WEATHER_POLL_MS = 10 * 60_000 // Open-Meteo every 10 min
+const SUN_TICK_MS = 60_000          // recompute sun every minute
+
+/** NOAA-style solar position. Returns elevation + azimuth (deg, az from N, clockwise). */
+export function solarAngles(date, lat, lon) {
+  const rad = Math.PI / 180
+  const start = Date.UTC(date.getUTCFullYear(), 0, 1)
+  const doy = (date.getTime() - start) / 86400000
+  const hUTC =
+    date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600
+  const g = ((2 * Math.PI) / 365) * (doy + (hUTC - 12) / 24)
+
+  const eqtime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(g) -
+      0.032077 * Math.sin(g) -
+      0.014615 * Math.cos(2 * g) -
+      0.040849 * Math.sin(2 * g))
+  const decl =
+    0.006918 -
+    0.399912 * Math.cos(g) +
+    0.070257 * Math.sin(g) -
+    0.006758 * Math.cos(2 * g) +
+    0.000907 * Math.sin(2 * g) -
+    0.002697 * Math.cos(3 * g) +
+    0.00148 * Math.sin(3 * g)
+
+  let tst = (hUTC * 60 + eqtime + 4 * lon) % 1440
+  if (tst < 0) tst += 1440
+  const ha = (tst / 4 - 180) * rad
+  const latR = lat * rad
+
+  const el = Math.asin(
+    Math.sin(latR) * Math.sin(decl) +
+      Math.cos(latR) * Math.cos(decl) * Math.cos(ha),
+  )
+  let az = Math.acos(
+    Math.min(1, Math.max(-1,
+      (Math.sin(decl) - Math.sin(el) * Math.sin(latR)) /
+        (Math.cos(el) * Math.cos(latR)),
+    )),
+  )
+  if (ha > 0) az = 2 * Math.PI - az
+  return { elevation: el / rad, azimuth: az / rad }
+}
+
+const WMO = code => {
+  if (code === 0) return { desc: 'Clear', rain: 0 }
+  if (code <= 2) return { desc: 'Partly cloudy', rain: 0 }
+  if (code === 3) return { desc: 'Overcast', rain: 0 }
+  if (code <= 48) return { desc: 'Fog', rain: 0 }
+  if (code <= 57) return { desc: 'Drizzle', rain: 0.4 }
+  if (code <= 67) return { desc: 'Rain', rain: 0.8 }
+  if (code <= 77) return { desc: 'Sleet', rain: 0.6 }
+  if (code <= 82) return { desc: 'Showers', rain: 0.9 }
+  return { desc: 'Thunderstorm', rain: 1 }
+}
+
+const lerpHex = (a, b, t) => {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16)
+  const c = i => Math.round(
+    ((pa >> (i * 8)) & 255) + (((pb >> (i * 8)) & 255) - ((pa >> (i * 8)) & 255)) * t,
+  )
+  return `#${((c(2) << 16) | (c(1) << 8) | c(0)).toString(16).padStart(6, '0')}`
+}
+const clamp01 = v => Math.max(0, Math.min(1, v))
+
+/** Turn sun + weather into every knob the scene needs. */
+function deriveLook(elev, cloud, rain) {
+  const dayness = clamp01((elev + 4) / 32)     // 0 night → 1 high sun
+  const warm = clamp01(1 - elev / 30)          // 1 near horizon
+  const night = elev < -3
+  const dusk = elev >= -3 && elev < 10
+
+  const sunIntensity = 3.6 * dayness * (1 - 0.72 * cloud) * (1 - 0.5 * rain)
+  const sunColor = lerpHex('#fff3e0', '#ff9d4d', warm)
+
+  let fogColor, fogDensity
+  if (night) {
+    fogColor = rain ? '#0b1016' : '#101724'
+    fogDensity = 0.0032 + rain * 0.002
+  } else if (rain > 0.2) {
+    fogColor = '#6f7b85'
+    fogDensity = 0.005 + rain * 0.002
+  } else if (cloud > 0.7) {
+    fogColor = '#aab2b8'
+    fogDensity = 0.0042
+  } else if (dusk) {
+    fogColor = '#e6b184'
+    fogDensity = 0.0026
+  } else {
+    fogColor = '#e4cea6'
+    fogDensity = 0.0021
+  }
+
+  return {
+    night,
+    dusk,
+    lightsOn: elev < 8 || cloud > 0.85 || rain > 0.5,
+    sunIntensity,
+    sunColor,
+    fogColor,
+    fogDensity,
+    hemiIntensity: night ? 0.14 : 0.25 + 0.45 * dayness * (1 - 0.35 * cloud),
+    ambient: night ? 0.06 : 0.1 + 0.1 * cloud * dayness,
+    exposure: night ? 0.9 : 1.05,
+    turbidity: 6 + cloud * 12 + rain * 4,
+    bloom: night ? 0.95 : rain > 0.2 ? 0.7 : 0.55,
+    windowGlow: night ? 1.2 : dusk ? 0.5 : 0.06,
+  }
+}
+
+/**
+ * Live environment: real sun position for the junction's coordinates
+ * (ticks every minute) + Open-Meteo current weather (every 10 min).
+ * Falls back to clear sky if the weather request fails.
+ */
+export function useEnvironment() {
+  const [weather, setWeather] = useState({
+    cloud: 0.2, rain: 0, tempC: null, desc: 'Clear', live: false,
+  })
+  const [sun, setSun] = useState(() =>
+    solarAngles(new Date(), JUNCTION.lat, JUNCTION.lon),
+  )
+
+  useEffect(() => {
+    let alive = true
+    const tick = () => {
+      if (alive) setSun(solarAngles(new Date(), JUNCTION.lat, JUNCTION.lon))
+    }
+    const id = setInterval(tick, SUN_TICK_MS)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    const poll = async () => {
+      try {
+        const url =
+          `https://api.open-meteo.com/v1/forecast?latitude=${JUNCTION.lat}` +
+          `&longitude=${JUNCTION.lon}` +
+          `&current=temperature_2m,cloud_cover,weather_code&timezone=auto`
+        const res = await fetch(url)
+        if (!res.ok) throw new Error(`open-meteo ${res.status}`)
+        const { current } = await res.json()
+        const { desc, rain } = WMO(current.weather_code)
+        if (alive) {
+          setWeather({
+            cloud: clamp01(current.cloud_cover / 100),
+            rain,
+            tempC: Math.round(current.temperature_2m),
+            desc,
+            live: true,
+          })
+        }
+      } catch (err) {
+        console.warn('[weather] using clear-sky fallback:', err.message)
+      }
+    }
+    poll()
+    const id = setInterval(poll, WEATHER_POLL_MS)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+
+  return {
+    ...weather,
+    sunElevation: sun.elevation,
+    sunAzimuth: sun.azimuth,
+    ...deriveLook(sun.elevation, weather.cloud, weather.rain),
+  }
+}

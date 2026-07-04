@@ -1,0 +1,175 @@
+/* ── Nehru Park Circle · dusk-editorial HUD ─────────────────────── */
+:root {
+  --ink: #f4ead9;
+  --ink-dim: #b8a68d;
+  --panel: rgba(22, 16, 12, 0.72);
+  --line: rgba(244, 234, 217, 0.16);
+  --amber: #ffa04d;
+  --green: #4fd07a;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body, #root, .app {
+  height: 100%;
+  overflow: hidden;
+  background: #1a120c;
+}
+
+.app { position: relative; }
+.app canvas { display: block; }
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px 32px;
+  color: var(--ink);
+}
+
+/* title block */
+.hud-title { max-width: 460px; }
+.hud-local {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  color: var(--amber);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.6);
+}
+.hud-title h1 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  margin: 4px 0 6px;
+  text-shadow: 0 2px 18px rgba(0,0,0,0.55);
+}
+.hud-sub {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.6);
+}
+
+/* control panel */
+.hud-panel {
+  pointer-events: auto;
+  align-self: flex-start;
+  width: 264px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--font-mono);
+}
+
+.hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--ink-dim);
+}
+.hud-chip .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--ink-dim);
+}
+.hud-chip.live { color: var(--green); }
+.hud-chip.live .dot {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.hud-chip.simulated { color: var(--amber); }
+.hud-chip.simulated .dot { background: var(--amber); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.hud-stat label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 6px;
+}
+.hud-stat { position: relative; }
+.hud-stat .val {
+  position: absolute; right: 0; top: 0;
+  font-size: 11px; color: var(--ink);
+}
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(244, 234, 217, 0.12);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--green), var(--amber) 55%, #e0472f);
+  transition: width 1.2s ease;
+}
+
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.hud-row .dim { color: var(--ink-dim); }
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+
+.hud-buttons { display: flex; gap: 8px; }
+.hud-buttons button {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 8px 4px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.hud-buttons button:hover { color: var(--ink); border-color: var(--ink-dim); }
+.hud-buttons button.on {
+  color: #1a120c;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.hud-foot {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: rgba(244, 234, 217, 0.45);
+  text-shadow: 0 1px 6px rgba(0,0,0,0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-chip.live .dot { animation: none; }
+  .bar-fill { transition: none; }
+}
