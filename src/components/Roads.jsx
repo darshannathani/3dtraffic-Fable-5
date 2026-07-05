@@ -175,11 +175,13 @@ export default function Roads() {
 
   return (
     <group>
-      {/* junction box under the deck */}
-      <mesh rotation-x={-Math.PI / 2} position={[JC.x, 0.015, JC.z]} receiveShadow>
-        <circleGeometry args={[40, 48]} />
-        <meshStandardMaterial color={ASPHALT_OLD} roughness={0.96} />
-      </mesh>
+      {/* plain rectangular crossing under the deck (no roundabout here) */}
+      <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
+        <mesh rotation-x={-Math.PI / 2} position={[2, 0.012, 0]} receiveShadow>
+          <planeGeometry args={[76, 27]} />
+          <meshStandardMaterial color={ASPHALT_OLD} roughness={0.96} />
+        </mesh>
+      </group>
 
       {/* flyover + piers + SP service roads (instanced) */}
       {parts.map((m, i) => <primitive key={i} object={m} />)}

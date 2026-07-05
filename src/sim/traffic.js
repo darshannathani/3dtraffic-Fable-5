@@ -53,8 +53,10 @@ export class TrafficSim {
         }
         if (r < 0) {
           // everything weighted is full — take the emptiest eligible lane
+          // (never dump overflow into quiet low-weight lanes)
           let best = eligible[0].i, room = -Infinity
           for (const e of eligible) {
+            if (routes[e.i].weight < 1) continue
             const free = caps[e.i] - this.byRoute[e.i].length
             if (free > room) { room = free; best = e.i }
           }

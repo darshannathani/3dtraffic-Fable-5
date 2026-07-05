@@ -52,14 +52,20 @@ const nearArm = (x, z) => {
  * pod: [w, h, d]; towers: [w, h, d, offsetX, offsetZ]
  */
 const COMPLEXES = [
-  // four corners of the junction (showrooms at street level)
-  { x: 72, z: -54, ry: 0.05, pod: [42, 9, 30], towers: [[26, 46, 20, -6, -3], [15, 41, 13, 12, 6]] },
-  { x: 74, z: 58, ry: 0.1, pod: [38, 9, 28], towers: [[24, 44, 18, -5, 2], [13, 48, 13, 11, -6]] },
+  // NE: squarish office block (Google Earth massing)
+  { x: 72, z: -54, ry: 0.05, pod: [38, 9, 36], towers: [[27, 44, 27, 0, 0]] },
+  // SE: odd slab with a SEMICIRCULAR end (Akshar Ocean Pearl style)
+  {
+    x: 74, z: 58, ry: 0.1, pod: [44, 9, 26],
+    towers: [[28, 44, 17, -6, 0]],
+    round: { r: 8.5, h: 44, ox: 13, oz: 0 },
+  },
+  // NW + SW corner blocks
   { x: -48, z: -62, ry: -0.05, pod: [34, 9, 26], towers: [[22, 42, 17, 4, -2]] },
   { x: -46, z: 60, ry: 0.03, pod: [34, 9, 26], towers: [[20, 44, 16, -4, 3], [12, 38, 12, 9, -5]] },
-  // the two long complexes squeezing the thin west lane
-  { x: -85, z: -16, ry: 0, pod: [76, 6, 13], towers: [[18, 44, 12, -25, 0], [18, 47, 12, 0, 0], [18, 42, 12, 25, 0]] },
-  { x: -85, z: 16, ry: 0, pod: [76, 6, 13], towers: [[18, 46, 12, -22, 0], [18, 43, 12, 4, 0], [18, 48, 12, 27, 0]] },
+  // west lane: two LONG, THIN slabs facing each other across the lane
+  { x: -98, z: -11.5, ry: 0, pod: [116, 6, 10], towers: [[106, 42, 8.5, 0, 0]] },
+  { x: -98, z: 11.5, ry: 0, pod: [116, 6, 10], towers: [[106, 45, 8.5, 0, 0]] },
 ]
 
 const SIGN_COLORS = ['#ff4d2e', '#26c6ff', '#ffd028', '#7bff6a', '#ff7ad9', '#ff9a1f']
@@ -80,7 +86,9 @@ export default function Buildings({ env }) {
         const z = JC.z + Math.sin(a) * r
         if (nearArm(x, z)) continue
         // skip footprints claimed by the corner complexes
-        if (COMPLEXES.some(cx => Math.hypot(x - cx.x, z - cx.z) < 42)) continue
+        if (COMPLEXES.some(cx =>
+          Math.hypot(x - cx.x, z - cx.z) < Math.max(cx.pod[0], cx.pod[2]) / 2 + 16,
+        )) continue
         // Ambli-Bopal is tall: many 8-15 storey blocks
         const h = 14 + rnd() * 34
         near.push({
@@ -247,6 +255,16 @@ export default function Buildings({ env }) {
               <boxGeometry args={[t[0], t[1], t[2]]} />
             </mesh>
           ))}
+          {/* semicircular tower end */}
+          {cx.round && (
+            <mesh
+              position={[cx.round.ox, cx.pod[1] + cx.round.h / 2, cx.round.oz]}
+              material={mats.facade}
+              castShadow
+            >
+              <cylinderGeometry args={[cx.round.r, cx.round.r, cx.round.h, 20]} />
+            </mesh>
+          )}
         </group>
       ))}
 
