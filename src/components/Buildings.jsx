@@ -60,9 +60,19 @@ const COMPLEXES = [
     towers: [[28, 44, 17, -6, 0]],
     round: { r: 8.5, h: 44, ox: 13, oz: 0 },
   },
-  // NW + SW corner blocks
-  { x: -48, z: -62, ry: -0.05, pod: [34, 9, 26], towers: [[22, 42, 17, 4, -2]] },
-  { x: -46, z: 60, ry: 0.03, pod: [34, 9, 26], towers: [[20, 44, 16, -4, 3], [12, 38, 12, 9, -5]] },
+  // NW: Satyamev Elite style — ornate slab FUSED to a taller dark-glass
+  // tower (two shapes, one building)
+  {
+    x: -48, z: -62, ry: -0.05, pod: [40, 9, 28],
+    towers: [[26, 36, 20, -7, 0]],
+    glass: [13, 48, 17, 12.5, -1],
+  },
+  // SW: Shivalik Satyamev style — long banded slab with attached end mass
+  {
+    x: -48, z: 62, ry: 0.03, pod: [42, 9, 26],
+    towers: [[34, 40, 18, -4, 0]],
+    glass: [10, 46, 14, 17, 2],
+  },
   // west lane: two LONG, THIN slabs facing each other across the lane
   { x: -98, z: -11.5, ry: 0, pod: [116, 6, 10], towers: [[106, 42, 8.5, 0, 0]] },
   { x: -98, z: 11.5, ry: 0, pod: [116, 6, 10], towers: [[106, 45, 8.5, 0, 0]] },
@@ -135,7 +145,15 @@ export default function Buildings({ env }) {
     const signs = SIGN_COLORS.map(c => new THREE.MeshStandardMaterial({
       color: '#141414', emissive: c, emissiveIntensity: 0.4, roughness: 0.6,
     }))
-    return { facade, podium, shopfront, signs }
+    // dark curtain-wall glass (Satyamev Elite tower corner)
+    const glass = new THREE.MeshStandardMaterial({
+      color: '#16283c',
+      roughness: 0.12,
+      metalness: 0.9,
+      emissive: '#3a5a80',
+      emissiveIntensity: 0.15,
+    })
+    return { facade, podium, shopfront, signs, glass }
   }, [tex])
 
   const nearMesh = useMemo(() => {
@@ -193,6 +211,7 @@ export default function Buildings({ env }) {
     mats.signs.forEach(sm => {
       sm.emissiveIntensity = night ? 3.6 : dusk ? 2.2 : 0.4
     })
+    mats.glass.emissiveIntensity = night ? 0.55 : dusk ? 0.3 : 0.15
   }, [env?.windowGlow, env?.night, env?.dusk, mats])
 
   // deterministic sign layout (precomputed — stable across re-renders)
@@ -255,6 +274,16 @@ export default function Buildings({ env }) {
               <boxGeometry args={[t[0], t[1], t[2]]} />
             </mesh>
           ))}
+          {/* attached dark-glass tower (flush — reads as one building) */}
+          {cx.glass && (
+            <mesh
+              position={[cx.glass[3], cx.pod[1] + cx.glass[1] / 2, cx.glass[4]]}
+              material={mats.glass}
+              castShadow
+            >
+              <boxGeometry args={[cx.glass[0], cx.glass[1], cx.glass[2]]} />
+            </mesh>
+          )}
           {/* semicircular tower end */}
           {cx.round && (
             <mesh
