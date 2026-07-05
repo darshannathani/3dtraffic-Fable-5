@@ -1,7 +1,7 @@
 import { JUNCTION } from '../config.js'
 
 export default function HUD({
-  flow, env, cinematic, setCinematic, fx, setFx, density, setDensity,
+  flow, env, cinematic, setCinematic, fx, setFx,
 }) {
   const pct = Math.round((1 - flow.factor) * 100)
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
@@ -12,7 +12,7 @@ export default function HUD({
     env.live ? 'OPEN-METEO · LIVE' : 'weather offline',
   ].filter(Boolean).join(' · ')
   const modeLabel =
-    flow.mode === 'live' ? 'TOMTOM · LIVE'
+    flow.mode === 'live' ? 'LIVE'
     : flow.mode === 'simulated' ? 'SIMULATED FLOW'
     : 'CONNECTING…'
 
@@ -27,10 +27,10 @@ export default function HUD({
       </header>
 
       <section className="hud-panel">
-        <div className={`hud-chip ${flow.mode}`}>
+        {/* <div className={`hud-chip ${flow.mode}`}>
           <span className="dot" />
           {modeLabel}
-        </div>
+        </div> */}
 
         <div className={`hud-chip ${env.live ? 'live' : 'simulated'}`}>
           <span className="dot" />
@@ -51,18 +51,6 @@ export default function HUD({
             <span className="dim">free flow {flow.freeFlowSpeed} km/h</span>
           </div>
         )}
-
-        <div className="hud-stat">
-          <label>Vehicle density</label>
-          <input
-            type="range"
-            min="0.15"
-            max="1"
-            step="0.05"
-            value={density}
-            onChange={e => setDensity(parseFloat(e.target.value))}
-          />
-        </div>
 
         <div className="hud-buttons">
           <button

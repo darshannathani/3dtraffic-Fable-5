@@ -25,11 +25,10 @@ export default function App() {
 
   const [cinematic, setCinematic] = useState(false)
   const [fx, setFx] = useState(true)
-  const [density, setDensity] = useState(1)
 
-  // live data drives the sim
+  // live data drives the sim; fixed light vehicle density
   useEffect(() => { sim.congestion = flow.factor }, [flow.factor, sim])
-  useEffect(() => { sim.setDensity(density) }, [density, sim])
+  useEffect(() => { sim.setDensity(0.15) }, [sim])
 
   return (
     <div className="app">
@@ -63,8 +62,6 @@ export default function App() {
         setCinematic={setCinematic}
         fx={fx}
         setFx={setFx}
-        density={density}
-        setDensity={setDensity}
       />
     </div>
   )
