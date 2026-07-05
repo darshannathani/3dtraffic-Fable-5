@@ -204,6 +204,25 @@ export default function Roads() {
             <meshStandardMaterial color="#9a9184" roughness={0.9} />
           </mesh>
         ))}
+        {/* lane dashes: two general lanes on each side of the bus corridor */}
+        {[-9.25, 9.25].map(off =>
+          Array.from({ length: Math.floor((L - 46) / 8) }).map((_, k) => (
+            <mesh
+              key={`${off}-${k}`}
+              position={[36 + k * 8, 0.055, off]}
+            >
+              <boxGeometry args={[2.6, 0.02, 0.18]} />
+              <meshStandardMaterial color={MARK_WHITE} roughness={0.9} />
+            </mesh>
+          )),
+        )}
+        {/* solid edge lines along the outer kerbs */}
+        {[-12.1, 12.1].map(off => (
+          <mesh key={off} position={[(L + 40) / 2, 0.05, off]}>
+            <boxGeometry args={[L - 44, 0.02, 0.16]} />
+            <meshStandardMaterial color={MARK_WHITE} roughness={0.9} />
+          </mesh>
+        ))}
         {/* BRTS station platform + red roof (Janmarg style) */}
         <group position={[78, 0, 0]}>
           <mesh position-y={0.5} castShadow>

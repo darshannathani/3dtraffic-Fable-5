@@ -32,6 +32,24 @@ function windowTexture() {
   }
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  return tex
+}
+
+/** Rooftop name board texture (SATYAMEV ELITE style). */
+function nameTexture(text) {
+  const cv = document.createElement('canvas')
+  cv.width = 512; cv.height = 64
+  const g = cv.getContext('2d')
+  g.fillStyle = '#141210'
+  g.fillRect(0, 0, 512, 64)
+  g.font = 'bold 34px Georgia, serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = '#ffe9c4'
+  g.fillText(text, 256, 34)
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
 
@@ -47,44 +65,73 @@ const nearArm = (x, z) => {
 }
 
 /**
- * The corner complexes, shaped like the Google Earth massing:
- * a 2-3 storey retail podium with stepped 13-15 storey towers on top.
- * pod: [w, h, d]; towers: [w, h, d, offsetX, offsetZ]
+ * The four corner buildings, extruded from their real 2D footprints
+ * (traced from the satellite outlines).
  */
-const COMPLEXES = [
-  // NE: squarish office block (Google Earth massing)
-  { x: 72, z: -54, ry: 0.05, pod: [38, 9, 36], towers: [[27, 44, 27, 0, 0]] },
-  // SE: odd slab with a SEMICIRCULAR end (Akshar Ocean Pearl style)
+const CORNERS = [
   {
-    x: 74, z: 58, ry: 0.1, pod: [44, 9, 26],
-    towers: [[28, 44, 17, -6, 0]],
-    round: { r: 8.5, h: 44, ox: 13, oz: 0 },
+    // NE: Pan Intellecom / Anam-2 — beveled squarish block
+    x: 72, z: -54, ry: 0.05, h: 40,
+    pts: [[-15, -19], [10, -21], [16, -10], [14, 17], [-11, 20], [-16, 6]],
   },
-  // NW: Satyamev Elite style — ornate slab FUSED to a taller dark-glass
-  // tower (two shapes, one building)
   {
-    x: -48, z: -62, ry: -0.05, pod: [40, 9, 28],
-    towers: [[26, 36, 20, -7, 0]],
-    glass: [13, 48, 17, 12.5, -1],
+    // SE: One World West / Octant Pizza — notched slab + corner drum
+    x: 74, z: 58, ry: 0.1, h: 42,
+    pts: [[-16, -20], [16, -20], [16, -6], [12, -6], [12, 2], [16, 2], [16, 20], [-10, 20], [-10, 14], [-16, 14]],
+    round: { r: 5, h: 44, ox: -13, oz: -17 },
   },
-  // SW: Shivalik Satyamev style — long banded slab with attached end mass
   {
-    x: -48, z: 62, ry: 0.03, pod: [42, 9, 26],
-    towers: [[34, 40, 18, -4, 0]],
-    glass: [10, 46, 14, 17, 2],
+    // NW: McDonald's block — irregular tapering polygon
+    x: -48, z: -62, ry: -0.05, h: 34,
+    pts: [[-16, -24], [6, -20], [13, -2], [11, 18], [-2, 24], [-14, 14], [-18, -6]],
   },
-  // west lane: two LONG, THIN slabs facing each other across the lane
-  { x: -98, z: -11.5, ry: 0, pod: [116, 6, 10], towers: [[106, 42, 8.5, 0, 0]] },
-  { x: -98, z: 11.5, ry: 0, pod: [116, 6, 10], towers: [[106, 45, 8.5, 0, 0]] },
+  {
+    // SW: SATYAMEV ELITE — stepped cross footprint + fused glass tower
+    x: -48, z: 62, ry: 0.03, h: 36,
+    pts: [[-5, -24], [7, -24], [7, -10], [13, -10], [13, 2], [7, 2], [7, 12], [15, 12], [15, 24], [-9, 24], [-9, 12], [-15, 12], [-15, 0], [-5, 0]],
+    glass: [12, 46, 15, 1, -17],
+    name: 'SATYAMEV ELITE',
+  },
+]
+
+// west lane: two LONG, THIN slabs facing each other across the lane
+const WEST_SLABS = [
+  { x: -98, z: -11.5, w: 106, h: 42, d: 8.5 },
+  { x: -98, z: 11.5, w: 106, h: 45, d: 8.5 },
 ]
 
 const SIGN_COLORS = ['#ff4d2e', '#26c6ff', '#ffd028', '#7bff6a', '#ff7ad9', '#ff9a1f']
+
+/** Footprint → extruded geometry, +Y up, with [roof, facade] groups. */
+function extrudeFootprint(pts, h) {
+  const shape = new THREE.Shape()
+  shape.moveTo(pts[0][0], pts[0][1])
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1])
+  shape.closePath()
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false })
+  geo.rotateX(-Math.PI / 2)
+  return geo
+}
+
+const bbox = pts => {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (const [x, z] of pts) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x)
+    z0 = Math.min(z0, z); z1 = Math.max(z1, z)
+  }
+  return { x0, x1, z0, z1, w: x1 - x0, d: z1 - z0 }
+}
 
 export default function Buildings({ env }) {
   const { near, far } = useMemo(() => {
     const rnd = mulberry32(1043)
     const near = []
     const tones = ['#c9b8a2', '#d8cbb6', '#b8a68d', '#cfc4ae', '#9f9484', '#dcd2c0', '#b6a284']
+
+    const claimed = [
+      ...CORNERS.map(c => ({ x: c.x, z: c.z, r: 40 })),
+      ...WEST_SLABS.map(s => ({ x: s.x, z: s.z, r: s.w / 2 + 14 })),
+    ]
 
     for (let ring = 0; ring < 3; ring++) {
       const rMin = 70 + ring * 46
@@ -95,11 +142,7 @@ export default function Buildings({ env }) {
         const x = JC.x + Math.cos(a) * r
         const z = JC.z + Math.sin(a) * r
         if (nearArm(x, z)) continue
-        // skip footprints claimed by the corner complexes
-        if (COMPLEXES.some(cx =>
-          Math.hypot(x - cx.x, z - cx.z) < Math.max(cx.pod[0], cx.pod[2]) / 2 + 16,
-        )) continue
-        // Ambli-Bopal is tall: many 8-15 storey blocks
+        if (claimed.some(c => Math.hypot(x - c.x, z - c.z) < c.r)) continue
         const h = 14 + rnd() * 34
         near.push({
           x, z,
@@ -127,14 +170,14 @@ export default function Buildings({ env }) {
 
   const tex = useMemo(() => windowTexture(), [])
 
-  // shared materials for the complexes (mutated by the env effect)
+  // shared materials (mutated by the env effect)
   const mats = useMemo(() => {
     const facade = new THREE.MeshStandardMaterial({
       map: tex, emissiveMap: tex, emissive: '#ffb168',
       emissiveIntensity: 0.35, roughness: 0.85, metalness: 0.05,
     })
-    const podium = new THREE.MeshStandardMaterial({ color: '#cfc6b2', roughness: 0.85 })
-    // glowing ground-floor showroom glass band
+    // plain dark roof — rooftops have no window lights
+    const roof = new THREE.MeshStandardMaterial({ color: '#6e685f', roughness: 0.95 })
     const shopfront = new THREE.MeshStandardMaterial({
       color: '#2a2118',
       emissive: '#ffd898',
@@ -145,7 +188,6 @@ export default function Buildings({ env }) {
     const signs = SIGN_COLORS.map(c => new THREE.MeshStandardMaterial({
       color: '#141414', emissive: c, emissiveIntensity: 0.4, roughness: 0.6,
     }))
-    // dark curtain-wall glass (Satyamev Elite tower corner)
     const glass = new THREE.MeshStandardMaterial({
       color: '#16283c',
       roughness: 0.12,
@@ -153,13 +195,23 @@ export default function Buildings({ env }) {
       emissive: '#3a5a80',
       emissiveIntensity: 0.15,
     })
-    return { facade, podium, shopfront, signs, glass }
+    const nameTex = nameTexture('SATYAMEV ELITE')
+    const nameBoard = new THREE.MeshStandardMaterial({
+      map: nameTex,
+      emissiveMap: nameTex,
+      emissive: '#ffffff',
+      emissiveIntensity: 0.4,
+      roughness: 0.7,
+    })
+    return { facade, roof, shopfront, signs, glass, nameBoard }
   }, [tex])
+
+  const boxMats = [mats.facade, mats.facade, mats.roof, mats.roof, mats.facade, mats.facade]
 
   const nearMesh = useMemo(() => {
     const geo = new THREE.BoxGeometry(1, 1, 1)
     geo.translate(0, 0.5, 0)
-    const mesh = new THREE.InstancedMesh(geo, mats.facade, near.length)
+    const mesh = new THREE.InstancedMesh(geo, boxMats, near.length)
     const m = new THREE.Matrix4()
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
@@ -201,7 +253,15 @@ export default function Buildings({ env }) {
     return mesh
   }, [far])
 
-  // night: windows glow, showrooms blaze, neon signs punch through bloom
+  // pre-extruded corner geometries (tower + podium band)
+  const cornerGeos = useMemo(() =>
+    CORNERS.map(c => ({
+      tower: extrudeFootprint(c.pts, c.h),
+      band: extrudeFootprint(c.pts, 3.4),
+      bb: bbox(c.pts),
+    })), [])
+
+  // night: windows glow, showrooms blaze, neon + name boards shine
   useEffect(() => {
     const glow = env?.windowGlow ?? 0.35
     const night = !!env?.night
@@ -212,23 +272,25 @@ export default function Buildings({ env }) {
       sm.emissiveIntensity = night ? 3.6 : dusk ? 2.2 : 0.4
     })
     mats.glass.emissiveIntensity = night ? 0.55 : dusk ? 0.3 : 0.15
+    mats.nameBoard.emissiveIntensity = night ? 2.6 : dusk ? 1.6 : 0.35
   }, [env?.windowGlow, env?.night, env?.dusk, mats])
 
-  // deterministic sign layout (precomputed — stable across re-renders)
+  // deterministic sign layout around each corner podium (bbox faces)
   const signLayout = useMemo(() => {
     const rnd = mulberry32(555)
-    return COMPLEXES.map(cx => {
+    return CORNERS.map(c => {
+      const bb = bbox(c.pts)
       const items = []
-      const count = Math.floor(cx.pod[0] / 9)
+      const count = Math.floor(bb.w / 9)
       for (let k = 0; k < count; k++) {
-        const ox = -cx.pod[0] / 2 + 6 + k * 9 + rnd() * 2
+        const ox = bb.x0 + 5 + k * 9 + rnd() * 2
         const mi = Math.floor(rnd() * SIGN_COLORS.length)
-        const y = 5.2 + rnd() * 1.4
-        const w = 3.4 + rnd() * 2
+        const y = 4.6 + rnd() * 1.2
+        const w = 3.2 + rnd() * 2
         for (const sgn of [1, -1]) {
           items.push({
             x: ox, y, w,
-            z: sgn * (cx.pod[2] / 2 + 0.25),
+            z: sgn > 0 ? bb.z1 + 0.3 : bb.z0 - 0.3,
             mat: (mi + (sgn > 0 ? 0 : 2)) % SIGN_COLORS.length,
           })
         }
@@ -242,58 +304,65 @@ export default function Buildings({ env }) {
       <primitive object={nearMesh} />
       <primitive object={farMesh} />
 
-      {/* corner + west-lane complexes: podium & stepped towers */}
-      {COMPLEXES.map((cx, i) => (
-        <group key={i} position={[cx.x, 0, cx.z]} rotation-y={cx.ry}>
-          {/* retail podium */}
-          <mesh position-y={cx.pod[1] / 2} material={mats.podium} castShadow receiveShadow>
-            <boxGeometry args={[cx.pod[0], cx.pod[1], cx.pod[2]]} />
-          </mesh>
-          {/* showroom glass band at street level, all four sides */}
-          <mesh position-y={2.1} material={mats.shopfront}>
-            <boxGeometry args={[cx.pod[0] + 0.3, 3.4, cx.pod[2] + 0.3]} />
-          </mesh>
+      {/* four corner buildings — real footprints, dark roofs */}
+      {CORNERS.map((c, i) => (
+        <group key={i} position={[c.x, 0, c.z]} rotation-y={c.ry}>
+          <mesh
+            geometry={cornerGeos[i].tower}
+            material={[mats.roof, mats.facade]}
+            castShadow
+            receiveShadow
+          />
+          {/* glowing showroom band at street level */}
+          <mesh
+            geometry={cornerGeos[i].band}
+            material={[mats.roof, mats.shopfront]}
+            scale={[1.03, 1, 1.03]}
+          />
           {/* neon shop signs above the showrooms */}
           {signLayout[i].map((sg, k) => (
-            <mesh
-              key={k}
-              position={[sg.x, sg.y, sg.z]}
-              material={mats.signs[sg.mat]}
-            >
+            <mesh key={k} position={[sg.x, sg.y, sg.z]} material={mats.signs[sg.mat]}>
               <boxGeometry args={[sg.w, 1.1, 0.25]} />
             </mesh>
           ))}
-          {/* stepped towers (13-15 floors) */}
-          {cx.towers.map((t, k) => (
+          {/* attached dark-glass tower */}
+          {c.glass && (
             <mesh
-              key={k}
-              position={[t[3], cx.pod[1] + t[1] / 2, t[4]]}
-              material={mats.facade}
-              castShadow
-            >
-              <boxGeometry args={[t[0], t[1], t[2]]} />
-            </mesh>
-          ))}
-          {/* attached dark-glass tower (flush — reads as one building) */}
-          {cx.glass && (
-            <mesh
-              position={[cx.glass[3], cx.pod[1] + cx.glass[1] / 2, cx.glass[4]]}
+              position={[c.glass[3], c.glass[1] / 2, c.glass[4]]}
               material={mats.glass}
               castShadow
             >
-              <boxGeometry args={[cx.glass[0], cx.glass[1], cx.glass[2]]} />
+              <boxGeometry args={[c.glass[0], c.glass[1], c.glass[2]]} />
             </mesh>
           )}
-          {/* semicircular tower end */}
-          {cx.round && (
+          {/* corner drum */}
+          {c.round && (
             <mesh
-              position={[cx.round.ox, cx.pod[1] + cx.round.h / 2, cx.round.oz]}
+              position={[c.round.ox, c.round.h / 2, c.round.oz]}
               material={mats.facade}
               castShadow
             >
-              <cylinderGeometry args={[cx.round.r, cx.round.r, cx.round.h, 20]} />
+              <cylinderGeometry args={[c.round.r, c.round.r, c.round.h, 20]} />
             </mesh>
           )}
+          {/* rooftop name board */}
+          {c.name && (
+            <mesh position={[0, c.h + 1.6, 0]} material={mats.nameBoard}>
+              <boxGeometry args={[16, 2.2, 0.4]} />
+            </mesh>
+          )}
+        </group>
+      ))}
+
+      {/* west lane slabs */}
+      {WEST_SLABS.map((s, i) => (
+        <group key={i} position={[s.x, 0, s.z]}>
+          <mesh position-y={s.h / 2} material={boxMats} castShadow receiveShadow>
+            <boxGeometry args={[s.w, s.h, s.d]} />
+          </mesh>
+          <mesh position-y={1.7} material={mats.shopfront}>
+            <boxGeometry args={[s.w + 0.3, 3.2, s.d + 0.3]} />
+          </mesh>
         </group>
       ))}
 

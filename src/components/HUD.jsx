@@ -68,6 +68,8 @@ export default function HUD({
       <footer className="hud-foot">
         drag to orbit · scroll to zoom · updates every 60 s
       </footer>
+
+      <div className="hud-credit">vibe coded by Darshan Nathani</div>
     </div>
   )
 }

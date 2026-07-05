@@ -169,6 +169,18 @@ input[type='range'] {
   text-shadow: 0 1px 6px rgba(0,0,0,0.5);
 }
 
+.hud-credit {
+  position: absolute;
+  right: 32px;
+  bottom: 28px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: rgba(244, 234, 217, 0.6);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hud-chip.live .dot { animation: none; }
   .bar-fill { transition: none; }
