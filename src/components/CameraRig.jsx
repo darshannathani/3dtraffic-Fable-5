@@ -7,7 +7,7 @@ import { OrbitControls } from '@react-three/drei'
 export default function CameraRig({ cinematic }) {
   return (
     <OrbitControls
-      target={[0, 3, 0]}
+      target={[15, 3, 0]}
       enableDamping
       dampingFactor={0.06}
       minDistance={22}

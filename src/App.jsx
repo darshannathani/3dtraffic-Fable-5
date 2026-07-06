@@ -13,6 +13,7 @@ import Roads from './components/Roads.jsx'
 import Buildings from './components/Buildings.jsx'
 import Nature from './components/Nature.jsx'
 import StreetFurniture from './components/StreetFurniture.jsx'
+import Pedestrians from './components/Pedestrians.jsx'
 import TrafficSystem from './components/TrafficSystem.jsx'
 import CongestionOverlay from './components/CongestionOverlay.jsx'
 import Effects from './components/Effects.jsx'
@@ -61,7 +62,7 @@ export default function App() {
       <Canvas
         shadows={{ type: THREE.PCFSoftShadowMap }}
         dpr={[1, 1.75]}
-        camera={{ position: [104, 34, 108], fov: 42, near: 0.5, far: 1600 }}
+        camera={{ position: [128, 56, 40], fov: 42, near: 0.5, far: 1600 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -75,6 +76,7 @@ export default function App() {
           <Roads env={env} />
           <Buildings env={env} />
           <StreetFurniture sim={sim} env={env} />
+          <Pedestrians />
           <CongestionOverlay sim={sim} visible={overlay} />
           <TrafficSystem sim={sim} env={env} heat={heat} />
           {fx && <Effects env={env} />}

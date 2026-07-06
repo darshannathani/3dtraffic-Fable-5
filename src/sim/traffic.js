@@ -99,6 +99,18 @@ export class TrafficSim {
       (_, i) => this.vehicles.filter(v => v.type === i).length,
     )
 
+    // route-switching support: when a vehicle finishes its path it can be
+    // reassigned to a different eligible route (weight ≥ 1 so the quiet west
+    // lane never gets flooded) instead of looping the identical path forever.
+    this.caps = caps
+    this._reassign = []
+    this._eligible = VEHICLE_TYPES.map((_, ti) =>
+      routes
+        .map((r, i) => ({ i, w: r.weight }))
+        .filter(({ i }) =>
+          (!routes[i].types || routes[i].types.includes(ti)) && routes[i].weight >= 1),
+    )
+
     // scratch objects for matrix writes
     this._m = new THREE.Matrix4()
     this._p = new THREE.Vector3()
@@ -182,6 +194,10 @@ export class TrafficSim {
         if (v.s >= route.len - 1) {
           v.s -= route.len - 1
           v.speed = Math.min(v.speed, 6)
+          // most vehicles pick a fresh route through the junction next lap,
+          // so the fleet's turning mix keeps changing (deferred to avoid
+          // mutating byRoute lists mid-iteration)
+          if (Math.random() < 0.6) this._reassign.push({ v, from: r })
         }
 
         // stats
@@ -204,6 +220,29 @@ export class TrafficSim {
       this.armFlow[a] += (af - this.armFlow[a]) * 0.08
     }
     this.stats = { queues, stopped, moving }
+
+    // process route switches now that all per-route lists are done iterating
+    if (this._reassign.length) {
+      for (const { v, from } of this._reassign) {
+        const elig = this._eligible[v.type]
+        if (!elig.length) continue
+        let total = 0
+        for (const e of elig) total += e.w
+        let pick = Math.random() * total
+        let target = elig[0].i
+        for (const e of elig) { pick -= e.w; if (pick <= 0) { target = e.i; break } }
+        if (target === from) continue
+        if (this.byRoute[target].length >= this.caps[target]) continue
+        const list = this.byRoute[from]
+        const idx = list.indexOf(v)
+        if (idx >= 0) list.splice(idx, 1)
+        v.route = target
+        v.s = 0
+        v.speed = Math.min(v.speed, 5)
+        this.byRoute[target].push(v)
+      }
+      this._reassign.length = 0
+    }
   }
 
   /** Write every vehicle into its type's InstancedMesh. */

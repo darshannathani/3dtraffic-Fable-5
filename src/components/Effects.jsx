@@ -17,9 +17,9 @@ export default function Effects({ env }) {
   const storm = !!env?.storm
   const wet = env?.wetness ?? 0
   return (
-    // MSAA on the composer gives clean edges inside the post pipeline —
-    // reliable, unlike the SMAA effect which blanked the whole render.
-    <EffectComposer multisampling={4}>
+    // multisampling=0: MSAA on top of N8AO+Bloom+DoF at high DPR murders
+    // the framerate. Keep the post pipeline cheap; edges stay acceptable.
+    <EffectComposer multisampling={0}>
       <N8AO aoRadius={4} intensity={2.4} distanceFalloff={1.2} quality="performance" />
       <Bloom
         intensity={(env?.bloom ?? LOOK.BLOOM_STRENGTH) + wet * 0.25}
