@@ -134,15 +134,55 @@ html, body, #root, .app {
 }
 .hud-row .dim { color: var(--ink-dim); }
 
+/* per-arm live flow + queue lengths */
+.hud-arms {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
+}
+.hud-arm {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+.hud-arm .arm-name {
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hud-arm .arm-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(244, 234, 217, 0.12);
+  overflow: hidden;
+}
+.hud-arm .arm-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s ease, background 0.6s ease;
+}
+.hud-arm .arm-q {
+  color: var(--ink-dim);
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
 input[type='range'] {
   width: 100%;
   accent-color: var(--amber);
   cursor: pointer;
 }
 
-.hud-buttons { display: flex; gap: 8px; }
+.hud-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .hud-buttons button {
-  flex: 1;
+  flex: 1 1 calc(50% - 4px);
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.06em;

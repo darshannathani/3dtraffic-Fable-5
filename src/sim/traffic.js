@@ -17,9 +17,17 @@ export class TrafficSim {
     this.junction = junction
     this.time = 0
     this.congestion = 0.7 // 0 = jammed … 1 = free flow (from TomTom)
+    // per-arm live congestion (indices match junction.arms: N,E,S,W)
+    this.armCongestion = [0.7, 0.7, 0.7, 0.7]
+    // per-arm MEASURED flow (mean speed/vmax of that arm's at-grade fleet),
+    // updated every step — drives the road heatmap + HUD queue panel
+    this.armFlow = [1, 1, 1, 1]
+    this.stats = { queues: [0, 0, 0, 0], stopped: 0, moving: 0 }
     this.density = 1
     this.vehicles = []
     this.byRoute = routes.map(() => [])
+    // running mean speed/vmax per route → colours the road heatmap strip
+    routes.forEach(r => { r.flow = 1 })
 
     // per-route capacity: bounded by physical length AND by demand weight
     // (so the quiet west lane never absorbs overflow)
@@ -106,22 +114,41 @@ export class TrafficSim {
     }
   }
 
+  /** Feed per-arm congestion (0 jammed … 1 free) from live/simulated data. */
+  setArmCongestion(arms) {
+    if (!arms) return
+    for (let i = 0; i < 4; i++) {
+      if (arms[i] != null) this.armCongestion[i] = arms[i]
+    }
+  }
+
   step(dt) {
     this.time += dt
-    const cong = this.congestion
+
+    // per-arm accumulators for measured flow + queue stats
+    const armSum = [0, 0, 0, 0]
+    const armCnt = [0, 0, 0, 0]
+    const queues = [0, 0, 0, 0]
+    let stopped = 0, moving = 0
 
     for (let r = 0; r < this.routes.length; r++) {
       const route = this.routes[r]
+      const arm = route.entryArm
       const list = this.byRoute[r]
       if (!list.length) continue
       list.sort((a, b) => a.s - b.s)
+
+      // this route's congestion: at-grade lanes follow their arm; the
+      // flyover stays expressway-fast regardless (it never signals)
+      const armC = this.armCongestion[arm] ?? this.congestion
+      const cong = route.atGrade ? armC : Math.max(0.8, this.congestion)
+
+      let flowSum = 0, flowCnt = 0
 
       for (let k = list.length - 1; k >= 0; k--) {
         const v = list[k]
         if (!v.active) continue
 
-        // live congestion throttles everyone's desired speed;
-        // the flyover is expressway-quick
         let target = v.vmax * (0.3 + 0.7 * cong)
         if (!route.atGrade) target *= 1.35
 
@@ -145,15 +172,38 @@ export class TrafficSim {
           target = Math.min(target, 5.5 + (v.id % 5) * 0.4)
         }
 
+        const prev = v.speed
         const diff = target - v.speed
         v.speed = Math.max(0, v.speed + clamp(diff, -8 * dt, v.accel * dt))
+        // brake intensity: hard deceleration (max ~8 m/s²) OR crawling
+        v.brake = clamp((prev - v.speed) / dt / 6, 0, 1)
+        if (v.speed < 1.2) v.brake = Math.max(v.brake, 0.55)
         v.s += v.speed * dt
         if (v.s >= route.len - 1) {
           v.s -= route.len - 1
           v.speed = Math.min(v.speed, 6)
         }
+
+        // stats
+        const ratio = v.speed / v.vmax
+        flowSum += ratio; flowCnt++
+        if (v.speed < 1.2) stopped++; else moving++
+        if (route.atGrade) {
+          armSum[arm] += ratio; armCnt[arm]++
+          if (v.speed < 1.2 && Math.abs(v.s - route.sJC) < 46) queues[arm]++
+        }
       }
+
+      // smooth the per-route flow so the heatmap doesn't strobe
+      const rf = flowCnt ? flowSum / flowCnt : 1
+      route.flow += (rf - route.flow) * 0.08
     }
+
+    for (let a = 0; a < 4; a++) {
+      const af = armCnt[a] ? armSum[a] / armCnt[a] : 1
+      this.armFlow[a] += (af - this.armFlow[a]) * 0.08
+    }
+    this.stats = { queues, stopped, moving }
   }
 
   /** Write every vehicle into its type's InstancedMesh. */
@@ -162,6 +212,7 @@ export class TrafficSim {
     const { _m: m, _p: p, _q: q, _e: e, _sc: sc } = this
     for (const v of this.vehicles) {
       const idx = counters[v.type]++
+      v._idx = idx // instance slot, so the colour pass can find this vehicle
       const mesh = meshes[v.type]
       if (!mesh) continue
       if (!v.active) {

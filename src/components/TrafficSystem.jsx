@@ -1,8 +1,12 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { VEHICLE_TYPES } from '../sim/traffic.js'
+
+// congestion heat ramp: free-flowing keeps its paint, jams glow amber → red
+const HEAT_AMBER = new THREE.Color('#ff9e2c')
+const HEAT_RED = new THREE.Color('#ff2a1c')
 
 const box = (w, h, d, x, y, z) => {
   const g = new THREE.BoxGeometry(w, h, d)
@@ -66,8 +70,14 @@ const PALETTES = {
   bus: ['#a3262c', '#a3262c', '#2d4a6b', '#8f8f94'],  // BRTS red / AMTS blue
 }
 
-export default function TrafficSystem({ sim, env }) {
-  const { meshes, lightMeshes, headMat, tailMat, beamMat } = useMemo(() => {
+export default function TrafficSystem({ sim, env, heat = true }) {
+  const heatRef = useRef(heat)
+  useEffect(() => { heatRef.current = heat }, [heat])
+  const lastHeatRef = useRef(null)
+
+  const {
+    meshes, lightMeshes, brakeMeshes, baseColors, headMat, tailMat, beamMat,
+  } = useMemo(() => {
     const headMat = new THREE.MeshStandardMaterial({
       color: '#151515',
       emissive: '#ffedc2',
@@ -87,7 +97,18 @@ export default function TrafficSystem({ sim, env }) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
+    // brake glow: per-instance red, additive, driven by deceleration —
+    // shows the classic congestion "brake-light wave" day or night
+    const brakeMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
     const lightMeshes = []
+    const brakeMeshes = []
+    const baseColors = []
 
     const meshes = VEHICLE_TYPES.map((T, ti) => {
       const count = sim.typeCounts[ti]
@@ -103,13 +124,16 @@ export default function TrafficSystem({ sim, env }) {
       mesh.receiveShadow = false
       mesh.frustumCulled = false
       const palette = PALETTES[T.id]
+      const base = []
       const c = new THREE.Color()
       for (let i = 0; i < count; i++) {
         c.set(palette[Math.floor(Math.random() * palette.length)])
         c.offsetHSL(0, 0, (Math.random() - 0.5) * 0.06)
         mesh.setColorAt(i, c)
+        base.push(c.clone()) // remember the real paint so heat tint is reversible
       }
       mesh.instanceColor.needsUpdate = true
+      baseColors[ti] = base
 
       // head/taillights + beam ride on the SAME instance matrices — zero
       // extra per-frame cost, just a few more draw calls at night.
@@ -134,9 +158,21 @@ export default function TrafficSystem({ sim, env }) {
       beam.frustumCulled = false
       beam.visible = false
       lightMeshes.push(beam)
+
+      // brake-glow lamps at the tail — own instanceColor (red × intensity),
+      // riding the vehicle matrices; start dark
+      const brakeGeo = lampGeometry(lp.tail, 0.17)
+      const brake = new THREE.InstancedMesh(brakeGeo, brakeMat, count)
+      brake.instanceMatrix = mesh.instanceMatrix
+      brake.frustumCulled = false
+      const black = new THREE.Color(0, 0, 0)
+      for (let i = 0; i < count; i++) brake.setColorAt(i, black)
+      brake.instanceColor.needsUpdate = true
+      brakeMeshes[ti] = brake
+
       return mesh
     })
-    return { meshes, lightMeshes, headMat, tailMat, beamMat }
+    return { meshes, lightMeshes, brakeMeshes, baseColors, headMat, tailMat, beamMat }
   }, [sim])
 
   // weather/night toggles the fleet's lights
@@ -151,6 +187,38 @@ export default function TrafficSystem({ sim, env }) {
   useFrame((_, dt) => {
     sim.step(Math.min(dt, 0.05))
     sim.writeInstances(meshes)
+
+    const on = heatRef.current
+    const changed = on !== lastHeatRef.current
+    // only touch the colour buffers while heat is on, or once when toggled off
+    if (on || changed) {
+      const tmp = _scratchColor
+      for (const v of sim.vehicles) {
+        const mesh = meshes[v.type]
+        const brake = brakeMeshes[v.type]
+        if (!mesh) continue
+        const idx = v._idx
+        const bc = baseColors[v.type][idx]
+        if (on && v.active) {
+          const cong = 1 - Math.min(1, v.speed / v.vmax)
+          const mix = Math.min(1, Math.max(0, (cong - 0.4) / 0.5)) * 0.72
+          const t = Math.min(1, Math.max(0, (cong - 0.6) / 0.4))
+          tmp.copy(HEAT_AMBER).lerp(HEAT_RED, t)
+          tmp.lerpColors(bc, tmp, mix)
+          mesh.setColorAt(idx, tmp)
+          const b = v.active ? (v.brake || 0) : 0
+          tmp.setRGB(b, b * 0.04, 0)
+          brake.setColorAt(idx, tmp)
+        } else {
+          mesh.setColorAt(idx, bc)
+          tmp.setRGB(0, 0, 0)
+          brake.setColorAt(idx, tmp)
+        }
+      }
+      for (const m of meshes) if (m) m.instanceColor.needsUpdate = true
+      for (const b of brakeMeshes) if (b) b.instanceColor.needsUpdate = true
+    }
+    lastHeatRef.current = on
   })
 
   return (
@@ -159,6 +227,9 @@ export default function TrafficSystem({ sim, env }) {
       {lightMeshes.map((m, i) => (
         <primitive key={`l${i}`} object={m} />
       ))}
+      {brakeMeshes.map((m, i) => (m ? <primitive key={`b${i}`} object={m} /> : null))}
     </group>
   )
 }
+
+const _scratchColor = new THREE.Color()

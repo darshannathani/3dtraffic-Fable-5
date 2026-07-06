@@ -14,20 +14,46 @@ import Buildings from './components/Buildings.jsx'
 import Nature from './components/Nature.jsx'
 import StreetFurniture from './components/StreetFurniture.jsx'
 import TrafficSystem from './components/TrafficSystem.jsx'
+import CongestionOverlay from './components/CongestionOverlay.jsx'
 import Effects from './components/Effects.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import HUD from './components/HUD.jsx'
+
+/** Sample the (non-React) sim's live stats into React ~5×/s for the HUD. */
+function useSimStats(sim) {
+  const [stats, setStats] = useState({
+    queues: [0, 0, 0, 0], stopped: 0, moving: 0, armFlow: [1, 1, 1, 1],
+  })
+  useEffect(() => {
+    const id = setInterval(() => {
+      setStats({
+        queues: sim.stats.queues.slice(),
+        stopped: sim.stats.stopped,
+        moving: sim.stats.moving,
+        armFlow: sim.armFlow.slice(),
+      })
+    }, 200)
+    return () => clearInterval(id)
+  }, [sim])
+  return stats
+}
 
 export default function App() {
   const sim = useMemo(() => new TrafficSim(buildRoutes(JUNCTION), JUNCTION), [])
   const flow = useTomTomFlow()
   const env = useEnvironment()
+  const stats = useSimStats(sim)
 
   const [cinematic, setCinematic] = useState(false)
   const [fx, setFx] = useState(true)
+  const [heat, setHeat] = useState(true)
+  const [overlay, setOverlay] = useState(true)
 
-  // live data drives the sim; fixed light vehicle density
-  useEffect(() => { sim.congestion = flow.factor }, [flow.factor, sim])
+  // live data drives the sim (overall + per-arm); fixed light vehicle density
+  useEffect(() => {
+    sim.congestion = flow.factor
+    sim.setArmCongestion(flow.arms)
+  }, [flow.factor, flow.arms, sim])
   useEffect(() => { sim.setDensity(0.15) }, [sim])
 
   return (
@@ -49,7 +75,8 @@ export default function App() {
           <Roads />
           <Buildings env={env} />
           <StreetFurniture sim={sim} env={env} />
-          <TrafficSystem sim={sim} env={env} />
+          <CongestionOverlay sim={sim} visible={overlay} />
+          <TrafficSystem sim={sim} env={env} heat={heat} />
           {fx && <Effects env={env} />}
           <CameraRig cinematic={cinematic} />
         </Suspense>
@@ -58,10 +85,15 @@ export default function App() {
       <HUD
         flow={flow}
         env={env}
+        stats={stats}
         cinematic={cinematic}
         setCinematic={setCinematic}
         fx={fx}
         setFx={setFx}
+        heat={heat}
+        setHeat={setHeat}
+        overlay={overlay}
+        setOverlay={setOverlay}
       />
     </div>
   )
