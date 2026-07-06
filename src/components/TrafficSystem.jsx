@@ -62,6 +62,41 @@ function lampGeometry(points, r) {
   return mergeGeometries(parts)
 }
 
+// A single flat trapezoid on the road: narrow at the lamp (z0), widening
+// to `far` at the end of the throw, with warm vertex colour at the lamp
+// fading to black at the tip — under additive blending that reads as a
+// soft head-light cone spilling onto the tarmac.
+const BEAM_WARM = [1.0, 0.83, 0.52]
+function trapezoid(cx, z0, near, far, len) {
+  const g = new THREE.BufferGeometry()
+  const y = 0.05
+  const z1 = z0 + len
+  g.setAttribute('position', new THREE.Float32BufferAttribute([
+    cx - near, y, z0,
+    cx + near, y, z0,
+    cx + far, y, z1,
+    cx - far, y, z1,
+  ], 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute([
+    ...BEAM_WARM, ...BEAM_WARM, 0, 0, 0, 0, 0, 0,
+  ], 3))
+  g.setIndex([0, 1, 2, 0, 2, 3])
+  g.computeVertexNormals()
+  return g
+}
+
+/** One widening throw under each head-lamp dot. */
+function beamGeometry(lp) {
+  const near = 0.2
+  const far = lp.beamW * 0.4
+  const parts = []
+  for (const [x, , z] of lp.head) {
+    const xs = x !== 0 ? [x, -x] : [x]
+    for (const cx of xs) parts.push(trapezoid(cx, z + 0.15, near, far, lp.beamL))
+  }
+  return mergeGeometries(parts)
+}
+
 /** Realistic Indian street palettes per type. */
 const PALETTES = {
   car: ['#e8e6e1', '#cfd2d6', '#b9bec4', '#6f7479', '#3a3d42', '#8c1f28', '#26415e', '#d9cfc0'],
@@ -76,7 +111,8 @@ export default function TrafficSystem({ sim, env, heat = true }) {
   const lastHeatRef = useRef(null)
 
   const {
-    meshes, lightMeshes, brakeMeshes, baseColors, headMat, tailMat, beamMat,
+    meshes, nightMeshes, tailMeshes, brakeMeshes, baseColors,
+    headMat, tailMat, beamMat,
   } = useMemo(() => {
     const headMat = new THREE.MeshStandardMaterial({
       color: '#151515',
@@ -89,13 +125,16 @@ export default function TrafficSystem({ sim, env, heat = true }) {
       emissive: '#ff2412',
       emissiveIntensity: 0,
     })
-    // faked headlight throw: additive pool of light on the road ahead
+    // faked headlight throw: additive trapezoid cone, warm at the lamp,
+    // fading to nothing (gradient carried by the geometry's vertex colours)
     const beamMat = new THREE.MeshBasicMaterial({
-      color: '#ffdf9e',
+      color: '#ffffff',
+      vertexColors: true,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      side: THREE.DoubleSide,
     })
     // brake glow: per-instance red, additive, driven by deceleration —
     // shows the classic congestion "brake-light wave" day or night
@@ -106,7 +145,8 @@ export default function TrafficSystem({ sim, env, heat = true }) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
-    const lightMeshes = []
+    const nightMeshes = []   // head-lamp dots + throw: only on at dusk/night
+    const tailMeshes = []     // red tail dots: always on (brighter at night)
     const brakeMeshes = []
     const baseColors = []
 
@@ -135,33 +175,33 @@ export default function TrafficSystem({ sim, env, heat = true }) {
       mesh.instanceColor.needsUpdate = true
       baseColors[ti] = base
 
-      // head/taillights + beam ride on the SAME instance matrices — zero
-      // extra per-frame cost, just a few more draw calls at night.
-      // Headlights are bigger than taillights (throw >> glow).
+      // all lamps ride the SAME instance matrices — near-zero per-frame cost.
       const lp = LIGHT_POINTS[T.id]
-      for (const [pts, r, lmat] of [
-        [lp.head, 0.14, headMat],
-        [lp.tail, 0.08, tailMat],
-      ]) {
-        const lm = new THREE.InstancedMesh(lampGeometry(pts, r), lmat, count)
-        lm.instanceMatrix = mesh.instanceMatrix
-        lm.frustumCulled = false
-        lm.visible = false
-        lightMeshes.push(lm)
-      }
-      // light pool stretching ahead of the front bumper
-      const frontZ = lp.head[0][2]
-      const beamGeo = new THREE.BoxGeometry(lp.beamW, 0.02, lp.beamL)
-      beamGeo.translate(0, 0.06, frontZ + lp.beamL / 2)
-      const beam = new THREE.InstancedMesh(beamGeo, beamMat, count)
+
+      // head-lamp dots (night only)
+      const headLamp = new THREE.InstancedMesh(lampGeometry(lp.head, 0.12), headMat, count)
+      headLamp.instanceMatrix = mesh.instanceMatrix
+      headLamp.frustumCulled = false
+      headLamp.visible = false
+      nightMeshes.push(headLamp)
+
+      // widening headlight throw (night only)
+      const beam = new THREE.InstancedMesh(beamGeometry(lp), beamMat, count)
       beam.instanceMatrix = mesh.instanceMatrix
       beam.frustumCulled = false
       beam.visible = false
-      lightMeshes.push(beam)
+      nightMeshes.push(beam)
+
+      // red tail-lamp dots — ALWAYS visible (baseline red glow, brighter at
+      // night), so a slowing vehicle's rear light reads day or night
+      const tailLamp = new THREE.InstancedMesh(lampGeometry(lp.tail, 0.13), tailMat, count)
+      tailLamp.instanceMatrix = mesh.instanceMatrix
+      tailLamp.frustumCulled = false
+      tailMeshes.push(tailLamp)
 
       // brake-glow lamps at the tail — own instanceColor (red × intensity),
       // riding the vehicle matrices; start dark
-      const brakeGeo = lampGeometry(lp.tail, 0.17)
+      const brakeGeo = lampGeometry(lp.tail, 0.22)
       const brake = new THREE.InstancedMesh(brakeGeo, brakeMat, count)
       brake.instanceMatrix = mesh.instanceMatrix
       brake.frustumCulled = false
@@ -172,17 +212,20 @@ export default function TrafficSystem({ sim, env, heat = true }) {
 
       return mesh
     })
-    return { meshes, lightMeshes, brakeMeshes, baseColors, headMat, tailMat, beamMat }
+    return {
+      meshes, nightMeshes, tailMeshes, brakeMeshes, baseColors,
+      headMat, tailMat, beamMat,
+    }
   }, [sim])
 
-  // weather/night toggles the fleet's lights
+  // weather/night toggles the head-lamps + throw; tail-lamps always glow
   useEffect(() => {
     const on = !!env?.lightsOn
-    for (const lm of lightMeshes) lm.visible = on
-    headMat.emissiveIntensity = on ? 7 : 0   // headlight throw > taillight
-    tailMat.emissiveIntensity = on ? 3 : 0
-    beamMat.opacity = on ? 0.14 : 0
-  }, [env?.lightsOn, lightMeshes, headMat, tailMat, beamMat])
+    for (const lm of nightMeshes) lm.visible = on
+    headMat.emissiveIntensity = on ? 7 : 0
+    tailMat.emissiveIntensity = on ? 4 : 1.7   // baseline red even in daylight
+    beamMat.opacity = on ? 0.85 : 0
+  }, [env?.lightsOn, nightMeshes, headMat, tailMat, beamMat])
 
   useFrame((_, dt) => {
     sim.step(Math.min(dt, 0.05))
@@ -224,9 +267,10 @@ export default function TrafficSystem({ sim, env, heat = true }) {
   return (
     <group>
       {meshes.map((m, i) => (m ? <primitive key={i} object={m} /> : null))}
-      {lightMeshes.map((m, i) => (
-        <primitive key={`l${i}`} object={m} />
+      {nightMeshes.map((m, i) => (
+        <primitive key={`n${i}`} object={m} />
       ))}
+      {tailMeshes.map((m, i) => (m ? <primitive key={`t${i}`} object={m} /> : null))}
       {brakeMeshes.map((m, i) => (m ? <primitive key={`b${i}`} object={m} /> : null))}
     </group>
   )
