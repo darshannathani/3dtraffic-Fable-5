@@ -94,12 +94,6 @@ const CORNERS = [
   },
 ]
 
-// west lane: two LONG, THIN slabs facing each other across the lane
-const WEST_SLABS = [
-  { x: -98, z: -11.5, w: 106, h: 42, d: 8.5 },
-  { x: -98, z: 11.5, w: 106, h: 45, d: 8.5 },
-]
-
 const SIGN_COLORS = ['#ff4d2e', '#26c6ff', '#ffd028', '#7bff6a', '#ff7ad9', '#ff9a1f']
 
 /** Footprint → extruded geometry, +Y up, with [roof, facade] groups. */
@@ -128,10 +122,7 @@ export default function Buildings({ env }) {
     const near = []
     const tones = ['#c9b8a2', '#d8cbb6', '#b8a68d', '#cfc4ae', '#9f9484', '#dcd2c0', '#b6a284']
 
-    const claimed = [
-      ...CORNERS.map(c => ({ x: c.x, z: c.z, r: c.claim || 40 })),
-      ...WEST_SLABS.map(s => ({ x: s.x, z: s.z, r: s.w / 2 + 14 })),
-    ]
+    const claimed = CORNERS.map(c => ({ x: c.x, z: c.z, r: c.claim || 40 }))
 
     for (let ring = 0; ring < 3; ring++) {
       const rMin = 70 + ring * 46
@@ -274,9 +265,6 @@ export default function Buildings({ env }) {
     }
     near.forEach(b => place(b.x, b.z, b.ry, b.w, b.d, b.h))
     CORNERS.forEach(c => place(c.x, c.z, c.ry, 18, 18, c.h))
-    WEST_SLABS.forEach(sl => {
-      for (let t = -1; t <= 1; t++) place(sl.x, sl.z + t * sl.w * 0.26, 0, 5, sl.d, sl.h)
-    })
     return items
   }, [near])
 
@@ -406,18 +394,6 @@ export default function Buildings({ env }) {
               <boxGeometry args={[16, 2.2, 0.4]} />
             </mesh>
           )}
-        </group>
-      ))}
-
-      {/* west lane slabs */}
-      {WEST_SLABS.map((s, i) => (
-        <group key={i} position={[s.x, 0, s.z]}>
-          <mesh position-y={s.h / 2} material={boxMats} castShadow receiveShadow>
-            <boxGeometry args={[s.w, s.h, s.d]} />
-          </mesh>
-          <mesh position-y={1.7} material={mats.shopfront}>
-            <boxGeometry args={[s.w + 0.3, 3.2, s.d + 0.3]} />
-          </mesh>
         </group>
       ))}
 
