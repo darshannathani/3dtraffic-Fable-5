@@ -6,7 +6,6 @@ import {
   Vignette,
   HueSaturation,
   BrightnessContrast,
-  SMAA,
 } from '@react-three/postprocessing'
 import { LOOK } from '../config.js'
 
@@ -18,7 +17,9 @@ export default function Effects({ env }) {
   const storm = !!env?.storm
   const wet = env?.wetness ?? 0
   return (
-    <EffectComposer multisampling={0}>
+    // MSAA on the composer gives clean edges inside the post pipeline —
+    // reliable, unlike the SMAA effect which blanked the whole render.
+    <EffectComposer multisampling={4}>
       <N8AO aoRadius={4} intensity={2.4} distanceFalloff={1.2} quality="performance" />
       <Bloom
         intensity={(env?.bloom ?? LOOK.BLOOM_STRENGTH) + wet * 0.25}
@@ -37,7 +38,6 @@ export default function Effects({ env }) {
         brightness={night ? -0.015 : storm ? -0.05 : 0.01}
       />
       <Vignette eskil={false} offset={0.22} darkness={night ? 0.62 : storm ? 0.6 : LOOK.VIGNETTE} />
-      <SMAA />
     </EffectComposer>
   )
 }
