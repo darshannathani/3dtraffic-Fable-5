@@ -62,7 +62,7 @@ export default function App() {
       <Canvas
         shadows={{ type: THREE.PCFSoftShadowMap }}
         dpr={[1, 1.75]}
-        camera={{ position: [128, 56, 40], fov: 42, near: 0.5, far: 1600 }}
+        camera={{ position: [142, 90, -50], fov: 42, near: 0.5, far: 1600 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,

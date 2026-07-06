@@ -66,32 +66,31 @@ const nearArm = (x, z) => {
 }
 
 /**
- * The four corner buildings, extruded from their real 2D footprints
- * (traced from the satellite outlines).
+ * The four corner complexes, built from REAL footprints traced on satellite
+ * imagery (geojson.io) and projected into scene metres relative to the
+ * junction centre. ry = 0 because the polygons are already in true, north-up
+ * orientation; `claim` is how far to keep the instanced ring buildings clear.
  */
 const CORNERS = [
   {
-    // NE: Pan Intellecom / Anam-2 — beveled squarish block
-    x: 72, z: -54, ry: 0.05, h: 40,
-    pts: [[-15, -19], [10, -21], [16, -10], [14, 17], [-11, 20], [-16, 6]],
+    // NE complex
+    x: 59.3, z: -72.8, ry: 0, h: 40, claim: 44,
+    pts: [[-27.8, 21.1], [-27.5, 7.4], [-26.2, 5.5], [-26.2, 2.2], [-30.1, 0.9], [-30.1, -12.1], [-22.3, -14], [-22.9, -25.1], [31, -25.1], [31, -16.6], [40.1, -16], [39.5, 13.9], [34.3, 13.3], [34.9, 11.3], [1.1, 14.6], [1.1, 18.5]],
   },
   {
-    // SE: One World West / Octant Pizza — notched slab + corner drum
-    x: 74, z: 58, ry: 0.1, h: 42,
-    pts: [[-16, -20], [16, -20], [16, -6], [12, -6], [12, 2], [16, 2], [16, 20], [-10, 20], [-10, 14], [-16, 14]],
-    round: { r: 5, h: 44, ox: -13, oz: -17 },
+    // SE complex
+    x: 79.4, z: 41.7, ry: 0, h: 42, claim: 38,
+    pts: [[-9.3, 3.8], [-17.4, 20.1], [-20.7, 18.8], [-22.6, 18.8], [-24.6, 17.5], [-24.6, 13.6], [-16.8, -4], [-5.1, -4], [-1.8, -4], [0.1, -11.8], [0.8, -35.9], [9.2, -37.2], [15.7, -37.2], [15.7, -22.2], [13.1, -0.7], [28.8, -0.7], [32, -0.1], [27.5, 18.8], [9.9, 16.8], [-1.8, 15.5], [-8.3, 14.2]],
   },
   {
-    // NW: McDonald's block — irregular tapering polygon
-    x: -48, z: -62, ry: -0.05, h: 34,
-    pts: [[-16, -24], [6, -20], [13, -2], [11, 18], [-2, 24], [-14, 14], [-18, -6]],
+    // NW complex
+    x: -67.9, z: -47.5, ry: 0, h: 34, claim: 56,
+    pts: [[-23.7, 37.1], [-13.3, 36], [-13.3, 39.3], [-0.1, 40.4], [1, 37.1], [32.9, 40.4], [32.9, -1.4], [32.9, -46.4], [32.9, -53], [7.6, -55.2], [5.4, -42], [7.6, -37.6], [7.6, -26.6], [-1.2, -26.6], [-1.2, -18.9], [-3.4, 3], [-16.6, 7.4], [-16.6, 10.7], [-23.2, 10.7], [-23.2, 22.8], [-25.4, 22.8]],
   },
   {
-    // SW: SATYAMEV ELITE — stepped cross footprint + fused glass tower
-    x: -48, z: 62, ry: 0.03, h: 36,
-    pts: [[-5, -24], [7, -24], [7, -10], [13, -10], [13, 2], [7, 2], [7, 12], [15, 12], [15, 24], [-9, 24], [-9, 12], [-15, 12], [-15, 0], [-5, 0]],
-    glass: [12, 46, 15, 1, -17],
-    name: 'SATYAMEV ELITE',
+    // SW complex — SATYAMEV ELITE
+    x: -43.3, z: 60.1, ry: 0, h: 36, claim: 40, name: 'SATYAMEV ELITE',
+    pts: [[-18, 25.5], [-0.1, 32.6], [2.5, 28.7], [-4.6, 25.5], [-3.3, 19.6], [-5.3, 17.7], [-1.4, 7.9], [-0.7, 4.7], [1.9, -2.5], [5.1, -6.4], [8.4, -13.5], [11, -14.2], [12.9, -19.4], [16.2, -16.1], [18.1, -22.7], [24, -22], [2.5, -29.8], [-5.9, -7], [-11.1, -7.7], [-11.1, -2.5], [-15.7, -4.4], [-15.7, 2.1], [-9.8, 4]],
   },
 ]
 
@@ -130,7 +129,7 @@ export default function Buildings({ env }) {
     const tones = ['#c9b8a2', '#d8cbb6', '#b8a68d', '#cfc4ae', '#9f9484', '#dcd2c0', '#b6a284']
 
     const claimed = [
-      ...CORNERS.map(c => ({ x: c.x, z: c.z, r: 40 })),
+      ...CORNERS.map(c => ({ x: c.x, z: c.z, r: c.claim || 40 })),
       ...WEST_SLABS.map(s => ({ x: s.x, z: s.z, r: s.w / 2 + 14 })),
     ]
 
