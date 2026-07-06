@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { JUNCTION } from '../config.js'
 import { JC, spCenterline } from '../sim/routes.js'
@@ -12,10 +13,56 @@ function mulberry32(seed) {
   }
 }
 
+/** Patchy dusty-earth ground texture (subtle mottling, no obvious tiling). */
+function groundTexture() {
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 256
+  const g = cv.getContext('2d')
+  g.fillStyle = '#93866f'
+  g.fillRect(0, 0, 256, 256)
+  const rnd = mulberry32(404)
+  for (let i = 0; i < 1400; i++) {
+    const r = 4 + rnd() * 30
+    const x = rnd() * 256, y = rnd() * 256
+    const shade = 0.6 + rnd() * 0.5
+    g.fillStyle = `rgba(${Math.floor(120 * shade)}, ${Math.floor(106 * shade)}, ${Math.floor(84 * shade)}, 0.14)`
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
+  }
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(9, 9)
+  return tex
+}
+
+// inject a wind-sway into instanced foliage without rewriting matrices:
+// each instance's world XZ seeds its phase; sway grows with height.
+function makeSway(mat, base) {
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.uTime = { value: 0 }
+    shader.uniforms.uWind = { value: 0.2 }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float _phx = instanceMatrix[3][0];
+          float _phz = instanceMatrix[3][2];
+        #else
+          float _phx = 0.0; float _phz = 0.0;
+        #endif
+        float _h = max(transformed.y - ${base.toFixed(1)}, 0.0);
+        transformed.x += sin(uTime * 1.4 + _phx * 0.25 + _phz * 0.2) * uWind * _h * 0.14;
+        transformed.z += cos(uTime * 1.15 + _phx * 0.2) * uWind * _h * 0.09;
+      `)
+    mat.userData.shader = shader
+  }
+}
+
 /** Dusty ground, avenue trees, Ambli median greenery. */
-export default function Nature() {
+export default function Nature({ env }) {
   const { armLength: L, arms } = JUNCTION
   const thE = arms[1].angle
+  const wet = env?.wetness ?? 0
 
   const trees = useMemo(() => {
     const rnd = mulberry32(88)
@@ -69,6 +116,7 @@ export default function Nature() {
     const canGeo = new THREE.IcosahedronGeometry(1.9, 0)
     canGeo.translate(0, 3.6, 0)
     const canMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true })
+    makeSway(canMat, 2.0) // sway the canopy crowns, trunks stay planted
     const canMesh = new THREE.InstancedMesh(canGeo, canMat, trees.length)
 
     trees.forEach((t, i) => {
@@ -101,6 +149,7 @@ export default function Nature() {
     const bushGeo = new THREE.IcosahedronGeometry(0.9, 0)
     bushGeo.translate(0, 0.6, 0)
     const bushMat = new THREE.MeshStandardMaterial({ color: '#42622f', roughness: 1, flatShading: true })
+    makeSway(bushMat, 0.2)
     const bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushItems.length)
     bushItems.forEach((b, i) => {
       p.set(b.x, 0, b.z)
@@ -111,12 +160,35 @@ export default function Nature() {
     return [trunkMesh, canMesh, bushMesh]
   }, [trees])
 
+  const groundTex = useMemo(groundTexture, [])
+
+  // wet earth: darker + a touch reflective when it rains
+  const groundRough = THREE.MathUtils.lerp(1, 0.55, wet)
+  const groundMetal = THREE.MathUtils.lerp(0, 0.28, wet)
+  const groundColor = `#${new THREE.Color('#ffffff').lerp(new THREE.Color('#7d7468'), wet).getHexString()}`
+
+  // drive the foliage sway: a gentle base breeze + the live wind
+  const windTarget = 0.2 + (env?.windStrength ?? 0) * 1.15
+  useFrame((_, dt) => {
+    for (const mesh of [canopies, bushes]) {
+      const sh = mesh.material.userData.shader
+      if (!sh) continue
+      sh.uniforms.uTime.value += dt
+      sh.uniforms.uWind.value += (windTarget - sh.uniforms.uWind.value) * Math.min(1, dt * 2)
+    }
+  })
+
   return (
     <group>
       {/* dusty ground plane */}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
         <circleGeometry args={[560, 64]} />
-        <meshStandardMaterial color="#93866f" roughness={1} />
+        <meshStandardMaterial
+          map={groundTex}
+          color={groundColor}
+          roughness={groundRough}
+          metalness={groundMetal}
+        />
       </mesh>
 
       <primitive object={trunks} />

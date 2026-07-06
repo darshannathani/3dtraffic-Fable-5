@@ -71,8 +71,8 @@ export default function App() {
       >
         <Suspense fallback={null}>
           <Lighting env={env} />
-          <Nature />
-          <Roads />
+          <Nature env={env} />
+          <Roads env={env} />
           <Buildings env={env} />
           <StreetFurniture sim={sim} env={env} />
           <CongestionOverlay sim={sim} visible={overlay} />

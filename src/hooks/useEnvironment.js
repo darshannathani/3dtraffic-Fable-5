@@ -122,6 +122,7 @@ function deriveLook(elev, cloud, rain) {
 export function useEnvironment() {
   const [weather, setWeather] = useState({
     cloud: 0.2, rain: 0, tempC: null, desc: 'Clear', live: false,
+    wind: 8, windDir: 225, storm: false,
   })
   const [sun, setSun] = useState(() =>
     solarAngles(new Date(), JUNCTION.lat, JUNCTION.lon),
@@ -143,7 +144,8 @@ export function useEnvironment() {
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${JUNCTION.lat}` +
           `&longitude=${JUNCTION.lon}` +
-          `&current=temperature_2m,cloud_cover,weather_code&timezone=auto`
+          `&current=temperature_2m,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m` +
+          `&timezone=auto`
         const res = await fetch(url)
         if (!res.ok) throw new Error(`open-meteo ${res.status}`)
         const { current } = await res.json()
@@ -154,6 +156,9 @@ export function useEnvironment() {
             rain,
             tempC: Math.round(current.temperature_2m),
             desc,
+            wind: current.wind_speed_10m ?? 8,           // km/h
+            windDir: current.wind_direction_10m ?? 225,  // deg, FROM
+            storm: current.weather_code >= 95,
             live: true,
           })
         }
@@ -166,10 +171,21 @@ export function useEnvironment() {
     return () => { alive = false; clearInterval(id) }
   }, [])
 
+  // derived helpers for the scene
+  const windStrength = clamp01(weather.wind / 45)           // 0 calm … 1 gale
+  const wrad = (weather.windDir * Math.PI) / 180
+  // meteorological dir is where wind comes FROM; blow-toward vector,
+  // in scene space (north = -Z, east = +X)
+  const windVec = [Math.sin(wrad + Math.PI), -Math.cos(wrad + Math.PI)]
+  const wetness = clamp01((weather.rain - 0.1) / 0.55)       // 0 dry … 1 soaked
+
   return {
     ...weather,
     sunElevation: sun.elevation,
     sunAzimuth: sun.azimuth,
+    windStrength,
+    windVec,
+    wetness,
     ...deriveLook(sun.elevation, weather.cloud, weather.rain),
   }
 }

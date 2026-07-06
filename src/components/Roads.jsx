@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { JUNCTION } from '../config.js'
 import { spCenterline, deckProfile, JC, DECK_HALF } from '../sim/routes.js'
@@ -54,13 +54,27 @@ function sampleSP(step, elevated) {
   return out
 }
 
-export default function Roads() {
+// wet-road look: asphalt darkens and turns reflective in the rain
+const DRY = { rough: 0.95, metal: 0.0, color: new THREE.Color(ASPHALT) }
+const WET = { rough: 0.28, metal: 0.55, color: new THREE.Color('#1c1e24') }
+function wetParams(wet) {
+  return {
+    roughness: THREE.MathUtils.lerp(DRY.rough, WET.rough, wet),
+    metalness: THREE.MathUtils.lerp(DRY.metal, WET.metal, wet),
+    color: DRY.color.clone().lerp(WET.color, wet),
+  }
+}
+
+export default function Roads({ env }) {
   const { armLength: L, arms } = JUNCTION
   const thE = arms[1].angle
   const thW = arms[3].angle
+  const wet = env?.wetness ?? 0
+  const wp = wetParams(wet)
 
-  const parts = useMemo(() => {
+  const { list, asphaltMats } = useMemo(() => {
     const list = []
+    const asphaltMats = []   // mutated by the wet-road effect below
     const deckSamples = sampleSP(7, true)
     const gradeSamples = sampleSP(9, false)
 
@@ -76,6 +90,7 @@ export default function Roads() {
     // asphalt wearing course on top of the deck
     const wearGeo = new THREE.BoxGeometry(DECK_HALF * 2 - 1.4, 0.12, 7.6)
     const wearMat = new THREE.MeshStandardMaterial({ color: ASPHALT, roughness: 0.95 })
+    asphaltMats.push(wearMat)
     list.push(instanced(
       wearGeo, wearMat,
       deckSamples.map(s => ({ ...s, p: s.p.clone().setY(s.p.y + 0.06) })),
@@ -124,6 +139,7 @@ export default function Roads() {
 
     // ── SP RING RD at-grade service roads (both sides of the piers) ──
     const svcMat = new THREE.MeshStandardMaterial({ color: ASPHALT, roughness: 0.95 })
+    asphaltMats.push(svcMat)
     for (const side of [-1, 1]) {
       const g = new THREE.BoxGeometry(11, 0.08, 9.6)
       g.translate(side * 16, 0, 0)
@@ -149,8 +165,18 @@ export default function Roads() {
     const dashMat = new THREE.MeshStandardMaterial({ color: MARK_WHITE, roughness: 0.9 })
     list.push(instanced(dashGeo, dashMat, dashItems))
 
-    return list
+    return { list, asphaltMats }
   }, [])
+
+  // rain makes the road wet: darker, low-roughness, faintly metallic
+  useEffect(() => {
+    for (const m of asphaltMats) {
+      m.roughness = wp.roughness
+      m.metalness = wp.metalness
+      m.color.copy(wp.color)
+      m.needsUpdate = true
+    }
+  }, [wp.roughness, wp.metalness, wp.color, asphaltMats])
 
   // zebra stripes across each at-grade approach
   const zebra = useMemo(() => {
@@ -179,18 +205,26 @@ export default function Roads() {
       <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
         <mesh rotation-x={-Math.PI / 2} position={[2, 0.012, 0]} receiveShadow>
           <planeGeometry args={[76, 27]} />
-          <meshStandardMaterial color={ASPHALT_OLD} roughness={0.96} />
+          <meshStandardMaterial
+            color={`#${wp.color.getHexString()}`}
+            roughness={wp.roughness}
+            metalness={wp.metalness}
+          />
         </mesh>
       </group>
 
       {/* flyover + piers + SP service roads (instanced) */}
-      {parts.map((m, i) => <primitive key={i} object={m} />)}
+      {list.map((m, i) => <primitive key={i} object={m} />)}
 
       {/* ── AMBLI RD: wide arm with BRTS median corridor ── */}
       <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
         <mesh rotation-x={-Math.PI / 2} position={[(L + 24) / 2, 0.02, 0]} receiveShadow>
           <planeGeometry args={[L - 20, 25]} />
-          <meshStandardMaterial color={ASPHALT} roughness={0.95} />
+          <meshStandardMaterial
+            color={`#${wp.color.getHexString()}`}
+            roughness={wp.roughness}
+            metalness={wp.metalness}
+          />
         </mesh>
         {/* BRTS corridor: paler concrete running surface in the median */}
         <mesh rotation-x={-Math.PI / 2} position={[(L + 60) / 2, 0.035, 0]}>

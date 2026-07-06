@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { JUNCTION } from '../config.js'
 import { JC } from '../sim/routes.js'
 
@@ -253,6 +254,60 @@ export default function Buildings({ env }) {
     return mesh
   }, [far])
 
+  // rooftop water tanks — the ubiquitous Sintex drums on Ahmedabad roofs
+  const tanks = useMemo(() => {
+    const rnd = mulberry32(202)
+    const items = []
+    const place = (x, z, ry, w, d, h) => {
+      const n = 1 + (rnd() < 0.55 ? 1 : 0)
+      for (let k = 0; k < n; k++) {
+        const lx = (rnd() - 0.5) * w * 0.5
+        const lz = (rnd() - 0.5) * d * 0.5
+        const c = Math.cos(ry), s = Math.sin(ry)
+        items.push({
+          x: x + lx * c - lz * s,
+          z: z + lx * s + lz * c,
+          y: h,
+          s: 0.7 + rnd() * 0.7,
+          white: rnd() < 0.22,
+        })
+      }
+    }
+    near.forEach(b => place(b.x, b.z, b.ry, b.w, b.d, b.h))
+    CORNERS.forEach(c => place(c.x, c.z, c.ry, 18, 18, c.h))
+    WEST_SLABS.forEach(sl => {
+      for (let t = -1; t <= 1; t++) place(sl.x, sl.z + t * sl.w * 0.26, 0, 5, sl.d, sl.h)
+    })
+    return items
+  }, [near])
+
+  const tankMesh = useMemo(() => {
+    // squat drum on a short stand, merged so each tank is one instance
+    const drum = new THREE.CylinderGeometry(0.9, 0.82, 1.5, 10)
+    drum.translate(0, 1.15, 0)
+    const stand = new THREE.BoxGeometry(1.7, 0.4, 1.7)
+    stand.translate(0, 0.2, 0)
+    const geo = mergeGeometries([drum, stand])
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 })
+    const mesh = new THREE.InstancedMesh(geo, mat, tanks.length)
+    const m = new THREE.Matrix4()
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    const s = new THREE.Vector3()
+    const c = new THREE.Color()
+    tanks.forEach((tk, i) => {
+      p.set(tk.x, tk.y, tk.z)
+      s.set(tk.s, tk.s, tk.s)
+      m.compose(p, q, s)
+      mesh.setMatrixAt(i, m)
+      c.set(tk.white ? '#dfe3e6' : '#1a1a1c') // white or black Sintex
+      mesh.setColorAt(i, c)
+    })
+    mesh.instanceColor.needsUpdate = true
+    mesh.castShadow = true
+    return mesh
+  }, [tanks])
+
   // pre-extruded corner geometries (tower + podium band)
   const cornerGeos = useMemo(() =>
     CORNERS.map(c => ({
@@ -303,6 +358,7 @@ export default function Buildings({ env }) {
     <group>
       <primitive object={nearMesh} />
       <primitive object={farMesh} />
+      <primitive object={tankMesh} />
 
       {/* four corner buildings — real footprints, dark roofs */}
       {CORNERS.map((c, i) => (

@@ -10,6 +10,8 @@ import { Sky, Stars } from '@react-three/drei'
  */
 export default function Lighting({ env }) {
   const rainRef = useRef()
+  const flashRef = useRef()
+  const strike = useRef({ cool: 3, level: 0 })
   const gl = useThree(s => s.gl)
   useEffect(() => { gl.toneMappingExposure = env.exposure }, [env.exposure, gl])
 
@@ -35,15 +37,37 @@ export default function Lighting({ env }) {
   }, [])
 
   useFrame((_, dt) => {
-    if (!rainRef.current || env.rain <= 0.1) return
-    const p = rainRef.current.geometry.attributes.position
-    const fall = (55 + env.rain * 40) * dt
-    for (let i = 0; i < p.count; i++) {
-      let y = p.getY(i) - fall
-      if (y < 0) y = 110 + Math.random() * 10
-      p.setY(i, y)
+    // wind-slanted rain
+    if (rainRef.current && env.rain > 0.1) {
+      const p = rainRef.current.geometry.attributes.position
+      const fall = (55 + env.rain * 40) * dt
+      const gust = 10 + env.windStrength * 55
+      const dx = env.windVec[0] * gust * dt
+      const dz = env.windVec[1] * gust * dt
+      for (let i = 0; i < p.count; i++) {
+        let y = p.getY(i) - fall
+        let x = p.getX(i) + dx
+        let z = p.getZ(i) + dz
+        if (y < 0) { y = 110 + Math.random() * 10; x = (Math.random() - 0.5) * 340; z = (Math.random() - 0.5) * 340 }
+        if (x > 170) x -= 340; else if (x < -170) x += 340
+        if (z > 170) z -= 340; else if (z < -170) z += 340
+        p.setXYZ(i, x, y, z)
+      }
+      p.needsUpdate = true
     }
-    p.needsUpdate = true
+
+    // lightning: brief sky-wide flashes during thunderstorms
+    if (flashRef.current) {
+      const s = strike.current
+      if (env.storm) {
+        s.cool -= dt
+        if (s.cool <= 0) { s.level = 1; s.cool = 4 + Math.random() * 10 }
+      }
+      s.level = Math.max(0, s.level - dt * 3.2)
+      // stutter so a strike reads as a double/triple flicker, not a fade
+      const flick = s.level > 0 ? s.level * (0.55 + 0.45 * (Math.random() < 0.5 ? 1 : 0.2)) : 0
+      flashRef.current.intensity = flick * 5
+    }
   })
 
   return (
@@ -95,13 +119,21 @@ export default function Lighting({ env }) {
         color={env.night ? '#33405e' : '#ffd9b0'}
       />
 
+      {/* lightning flash — cold, top-down, only lit during a strike */}
+      <directionalLight
+        ref={flashRef}
+        position={[30, 260, 40]}
+        intensity={0}
+        color="#dfe8ff"
+      />
+
       {env.rain > 0.1 && (
         <points ref={rainRef} geometry={rainGeo} frustumCulled={false}>
           <pointsMaterial
             color="#9fb4c4"
-            size={0.4}
+            size={0.3 + env.rain * 0.35}
             transparent
-            opacity={0.45}
+            opacity={0.3 + env.rain * 0.35}
             depthWrite={false}
             sizeAttenuation
           />
