@@ -180,6 +180,35 @@ input[type='range'] {
   cursor: pointer;
 }
 
+.hud-weather label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 6px;
+}
+.hud-seg { display: flex; gap: 4px; }
+.hud-seg button {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  padding: 6px 2px;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.hud-seg button:hover { color: var(--ink); border-color: var(--ink-dim); }
+.hud-seg button.on {
+  color: #1a120c;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
 .hud-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .hud-buttons button {
   flex: 1 1 calc(50% - 4px);

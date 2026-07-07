@@ -123,7 +123,7 @@ function deriveLook(elev, cloud, rain) {
  * (ticks every minute) + Open-Meteo current weather (every 10 min).
  * Falls back to clear sky if the weather request fails.
  */
-export function useEnvironment() {
+export function useEnvironment(override = null) {
   const [weather, setWeather] = useState({
     cloud: 0.2, rain: 0, tempC: null, desc: 'Clear', live: false,
     wind: 8, windDir: 225, storm: false,
@@ -148,12 +148,19 @@ export function useEnvironment() {
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${JUNCTION.lat}` +
           `&longitude=${JUNCTION.lon}` +
-          `&current=temperature_2m,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m` +
+          `&current=temperature_2m,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m,precipitation` +
           `&timezone=auto`
         const res = await fetch(url)
         if (!res.ok) throw new Error(`open-meteo ${res.status}`)
         const { current } = await res.json()
-        const { desc, rain } = WMO(current.weather_code)
+        const code = current.weather_code
+        const byCode = WMO(code)
+        // Open-Meteo's "current" weather_code often lags or reads "overcast"
+        // during intermittent monsoon rain — trust actual precipitation (mm)
+        // too, so falling rain always wets the scene. ~5 mm/h ≈ heavy.
+        const precip = current.precipitation ?? 0
+        const rain = Math.max(byCode.rain, precip > 0 ? clamp01(0.25 + precip / 6) : 0)
+        const desc = precip > 0 && byCode.rain === 0 ? 'Rain' : byCode.desc
         if (alive) {
           setWeather({
             cloud: clamp01(current.cloud_cover / 100),
@@ -162,7 +169,7 @@ export function useEnvironment() {
             desc,
             wind: current.wind_speed_10m ?? 8,           // km/h
             windDir: current.wind_direction_10m ?? 225,  // deg, FROM
-            storm: current.weather_code >= 95,
+            storm: code >= 95,
             live: true,
           })
         }
@@ -175,21 +182,34 @@ export function useEnvironment() {
     return () => { alive = false; clearInterval(id) }
   }, [])
 
-  // derived helpers for the scene
-  const windStrength = clamp01(weather.wind / 45)           // 0 calm … 1 gale
-  const wrad = (weather.windDir * Math.PI) / 180
+  // manual override lets the HUD force a condition regardless of live data
+  // (useful for demos, and when Open-Meteo's "current" lags the real sky)
+  const OVERRIDES = {
+    clear: { cloud: 0.08, rain: 0, storm: false, wind: 10 },
+    rain: { cloud: 0.9, rain: 0.85, storm: false, wind: 22 },
+    storm: { cloud: 1, rain: 1, storm: true, wind: 38 },
+    night: { elevOverride: -8 },
+  }
+  const ov = override ? OVERRIDES[override] : null
+  const w = ov ? { ...weather, ...ov } : weather
+  const elev = ov?.elevOverride ?? sun.elevation
+  const desc = ov ? (override[0].toUpperCase() + override.slice(1)) : weather.desc
+
+  const windStrength = clamp01(w.wind / 45)                 // 0 calm … 1 gale
+  const wrad = (w.windDir * Math.PI) / 180
   // meteorological dir is where wind comes FROM; blow-toward vector,
   // in scene space (north = -Z, east = +X)
   const windVec = [Math.sin(wrad + Math.PI), -Math.cos(wrad + Math.PI)]
-  const wetness = clamp01((weather.rain - 0.1) / 0.55)       // 0 dry … 1 soaked
+  const wetness = clamp01((w.rain - 0.1) / 0.55)            // 0 dry … 1 soaked
 
   return {
-    ...weather,
-    sunElevation: sun.elevation,
+    ...w,
+    desc,
+    sunElevation: elev,
     sunAzimuth: sun.azimuth,
     windStrength,
     windVec,
     wetness,
-    ...deriveLook(sun.elevation, weather.cloud, weather.rain),
+    ...deriveLook(elev, w.cloud, w.rain),
   }
 }

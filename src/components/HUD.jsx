@@ -10,9 +10,13 @@ function flowColor(f) {
   return `rgb(${Math.round(239 - t * 0)}, ${Math.round(59 + t * 108)}, ${Math.round(47 - t * 3)})`
 }
 
+const WX_OPTS = [
+  ['live', 'Live'], ['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm'], ['night', 'Night'],
+]
+
 export default function HUD({
   flow, env, stats, cinematic, setCinematic, fx, setFx,
-  heat, setHeat, overlay, setOverlay,
+  heat, setHeat, overlay, setOverlay, wx, setWx,
 }) {
   const pct = Math.round((1 - flow.factor) * 100)
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
@@ -83,6 +87,21 @@ export default function HUD({
               </div>
             )
           })}
+        </div>
+
+        <div className="hud-weather">
+          <label>Weather{wx !== 'live' ? ' · forced' : ''}</label>
+          <div className="hud-seg">
+            {WX_OPTS.map(([id, txt]) => (
+              <button
+                key={id}
+                className={wx === id ? 'on' : ''}
+                onClick={() => setWx(id)}
+              >
+                {txt}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="hud-buttons">

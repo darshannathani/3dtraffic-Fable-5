@@ -42,7 +42,8 @@ function useSimStats(sim) {
 export default function App() {
   const sim = useMemo(() => new TrafficSim(buildRoutes(JUNCTION), JUNCTION), [])
   const flow = useTomTomFlow()
-  const env = useEnvironment()
+  const [wx, setWx] = useState('live')
+  const env = useEnvironment(wx === 'live' ? null : wx)
   const stats = useSimStats(sim)
 
   const [cinematic, setCinematic] = useState(false)
@@ -96,6 +97,8 @@ export default function App() {
         setHeat={setHeat}
         overlay={overlay}
         setOverlay={setOverlay}
+        wx={wx}
+        setWx={setWx}
       />
     </div>
   )
