@@ -83,8 +83,9 @@ function deriveLook(elev, cloud, rain) {
 
   let fogColor, fogDensity
   if (night) {
-    fogColor = rain ? '#0b1016' : '#101724'
-    fogDensity = 0.0032 + rain * 0.002
+    // navy skyglow, not a black void — lighter + thinner so distance reads
+    fogColor = rain ? '#141b26' : '#26314c'
+    fogDensity = 0.0024 + rain * 0.0016
   } else if (rain > 0.2) {
     fogColor = '#8994a0'
     fogDensity = 0.0044 + rain * 0.0018
@@ -109,9 +110,9 @@ function deriveLook(elev, cloud, rain) {
     sunColor,
     fogColor,
     fogDensity,
-    hemiIntensity: night ? 0.24 : 0.34 + 0.4 * dayness,
-    ambient: night ? 0.14 : 0.12 + 0.16 * cloud * dayness,
-    exposure: night ? 1.0 : 1.08,
+    hemiIntensity: night ? 0.42 : 0.34 + 0.4 * dayness,
+    ambient: night ? 0.28 : 0.12 + 0.16 * cloud * dayness,
+    exposure: night ? 1.18 : 1.08,
     turbidity: 6 + cloud * 12 + rain * 4,
     bloom: night ? 0.95 : rain > 0.2 ? 0.7 : 0.55,
     windowGlow: night ? 1.2 : dusk ? 0.5 : 0.06,

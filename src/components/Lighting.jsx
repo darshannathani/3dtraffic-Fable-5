@@ -93,7 +93,7 @@ export default function Lighting({ env }) {
             ? [80, 200, -60]
             : sunPos.clone().multiplyScalar(220).toArray()
         }
-        intensity={env.night ? 0.34 : Math.max(env.sunIntensity, 0.05)}
+        intensity={env.night ? 0.6 : Math.max(env.sunIntensity, 0.05)}
         color={env.night ? '#7d90c9' : env.sunColor}
         castShadow
         shadow-mapSize-width={2048}
@@ -109,8 +109,8 @@ export default function Lighting({ env }) {
 
       <hemisphereLight
         args={[
-          env.night ? '#28344f' : '#b8cbe0',
-          env.night ? '#141210' : '#8a6a48',
+          env.night ? '#4a5a82' : '#b8cbe0',
+          env.night ? '#2e2a24' : '#8a6a48',
           env.hemiIntensity,
         ]}
       />

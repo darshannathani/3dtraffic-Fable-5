@@ -91,7 +91,7 @@ export default function StreetFurniture({ env }) {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
-    const poolMesh = new THREE.InstancedMesh(poolGeometry(5.5), poolMat, lamps.length)
+    const poolMesh = new THREE.InstancedMesh(poolGeometry(7), poolMat, lamps.length)
     poolMesh.frustumCulled = false
     poolMesh.renderOrder = 3
 
@@ -113,7 +113,7 @@ export default function StreetFurniture({ env }) {
   useEffect(() => {
     const on = !!env?.lightsOn
     headMat.emissiveIntensity = on ? 4.5 : 0
-    poolMat.opacity = on ? 0.6 : 0   // light throw on the ground
+    poolMat.opacity = on ? 0.85 : 0   // light throw on the ground
   }, [env?.lightsOn, headMat, poolMat])
 
   return (
