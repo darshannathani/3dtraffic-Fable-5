@@ -59,9 +59,13 @@ export default function CongestionOverlay({ sim, visible = true }) {
   }, [sim])
 
   const scratch = useRef(new THREE.Color())
+  const frame = useRef(0)
   useFrame(() => {
     if (!visible) { mesh.visible = false; return }
     mesh.visible = true
+    // route.flow is heavily smoothed already — recolour ~10 Hz, not 60
+    frame.current++
+    if (frame.current % 6 !== 0) return
     const c = scratch.current
     for (let i = 0; i < tileRoute.length; i++) {
       const f = sim.routes[tileRoute[i]].flow

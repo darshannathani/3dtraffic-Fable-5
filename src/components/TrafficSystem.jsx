@@ -109,6 +109,7 @@ export default function TrafficSystem({ sim, env, heat = true }) {
   const heatRef = useRef(heat)
   useEffect(() => { heatRef.current = heat }, [heat])
   const lastHeatRef = useRef(null)
+  const frameRef = useRef(0)
 
   const {
     meshes, nightMeshes, tailMeshes, brakeMeshes, baseColors,
@@ -233,8 +234,12 @@ export default function TrafficSystem({ sim, env, heat = true }) {
 
     const on = heatRef.current
     const changed = on !== lastHeatRef.current
-    // only touch the colour buffers while heat is on, or once when toggled off
-    if (on || changed) {
+    // Recolouring all ~800 vehicles + brake lamps every frame is a heavy
+    // per-frame GPU upload; throttle to ~15 Hz (imperceptible for colour)
+    // so the framerate — and therefore the apparent vehicle motion — stays
+    // smooth. Always run on the frame heat is toggled.
+    frameRef.current++
+    if (changed || (on && frameRef.current % 4 === 0)) {
       const tmp = _scratchColor
       for (const v of sim.vehicles) {
         const mesh = meshes[v.type]

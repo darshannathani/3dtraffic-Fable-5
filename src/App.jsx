@@ -55,13 +55,13 @@ export default function App() {
     sim.congestion = flow.factor
     sim.setArmCongestion(flow.arms)
   }, [flow.factor, flow.arms, sim])
-  useEffect(() => { sim.setDensity(0.15) }, [sim])
+  useEffect(() => { sim.setDensity(0.42) }, [sim])
 
   return (
     <div className="app">
       <Canvas
         shadows={{ type: THREE.PCFSoftShadowMap }}
-        dpr={[1, 1.75]}
+        dpr={[1, 1.5]}
         camera={{ position: [142, 90, -50], fov: 42, near: 0.5, far: 1600 }}
         gl={{
           antialias: true,
