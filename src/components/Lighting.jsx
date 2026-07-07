@@ -93,7 +93,7 @@ export default function Lighting({ env }) {
             ? [80, 200, -60]
             : sunPos.clone().multiplyScalar(220).toArray()
         }
-        intensity={env.night ? 0.22 : Math.max(env.sunIntensity, 0.05)}
+        intensity={env.night ? 0.34 : Math.max(env.sunIntensity, 0.05)}
         color={env.night ? '#7d90c9' : env.sunColor}
         castShadow
         shadow-mapSize-width={2048}

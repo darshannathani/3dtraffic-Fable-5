@@ -3,6 +3,20 @@ import * as THREE from 'three'
 import { JUNCTION } from '../config.js'
 import { spCenterline, deckProfile, JC } from '../sim/routes.js'
 
+// A flat, warm light pool for the road under a lamp: bright at the centre,
+// fading to nothing at the rim (additive), so streetlights actually throw
+// light onto the tarmac instead of just glowing in the air.
+function poolGeometry(r, seg = 20) {
+  const g = new THREE.CircleGeometry(r, seg)
+  g.rotateX(-Math.PI / 2)
+  const n = g.attributes.position.count
+  const col = new Float32Array(n * 3)
+  col[0] = 1.0; col[1] = 0.72; col[2] = 0.42 // vertex 0 = centre, warm sodium
+  for (let i = 1; i < n; i++) { col[i * 3] = 0; col[i * 3 + 1] = 0; col[i * 3 + 2] = 0 }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  return g
+}
+
 /** Streetlights (incl. on the flyover) + small street furniture.
  *  The real junction is unsignalised, so no traffic lights here. */
 export default function StreetFurniture({ env }) {
@@ -49,7 +63,7 @@ export default function StreetFurniture({ env }) {
     return list
   }, [])
 
-  const [poles, heads, headMat] = useMemo(() => {
+  const [poles, heads, pools, headMat, poolMat] = useMemo(() => {
     const m = new THREE.Matrix4()
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
@@ -69,25 +83,44 @@ export default function StreetFurniture({ env }) {
     })
     const headMesh = new THREE.InstancedMesh(headGeo, headMat, lamps.length)
 
+    // warm light pool cast on the road under each lamp (off in daylight)
+    const poolMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    const poolMesh = new THREE.InstancedMesh(poolGeometry(5.5), poolMat, lamps.length)
+    poolMesh.frustumCulled = false
+    poolMesh.renderOrder = 3
+
     lamps.forEach((l, i) => {
       p.set(l.x, l.y, l.z)
       m.compose(p, q, s)
       poleMesh.setMatrixAt(i, m)
       headMesh.setMatrixAt(i, m)
+      // pool sits on the surface at the lamp's base (road or deck)
+      p.set(l.x, l.y + 0.08, l.z)
+      m.compose(p, q, s)
+      poolMesh.setMatrixAt(i, m)
     })
     poleMesh.castShadow = true
-    return [poleMesh, headMesh, headMat]
+    return [poleMesh, headMesh, poolMesh, headMat, poolMat]
   }, [lamps])
 
   // sodium-vapour lamps switch on at dusk / heavy weather; dark in daylight
   useEffect(() => {
-    headMat.emissiveIntensity = env?.lightsOn ? 4.5 : 0
-  }, [env?.lightsOn, headMat])
+    const on = !!env?.lightsOn
+    headMat.emissiveIntensity = on ? 4.5 : 0
+    poolMat.opacity = on ? 0.6 : 0   // light throw on the ground
+  }, [env?.lightsOn, headMat, poolMat])
 
   return (
     <group>
       <primitive object={poles} />
       <primitive object={heads} />
+      <primitive object={pools} />
 
       {/* paan kiosk + bench huddled against a pier (photo detail) */}
       <group position={[JC.x - 6, 0, JC.z + 16]} rotation-y={0.4}>
