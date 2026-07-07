@@ -219,14 +219,17 @@ export default function TrafficSystem({ sim, env, heat = true }) {
     }
   }, [sim])
 
-  // weather/night toggles the head-lamps + throw; tail-lamps always glow
+  // head-lamps, throw AND tail running-lights are night-only; in daytime a
+  // slowing car still shows red via the separate additive brake glow, so we
+  // don't light up every stationary car in broad daylight.
   useEffect(() => {
     const on = !!env?.lightsOn
     for (const lm of nightMeshes) lm.visible = on
+    for (const tl of tailMeshes) tl.visible = on
     headMat.emissiveIntensity = on ? 7 : 0
-    tailMat.emissiveIntensity = on ? 4 : 1.7   // baseline red even in daylight
+    tailMat.emissiveIntensity = on ? 4 : 0
     beamMat.opacity = on ? 0.85 : 0
-  }, [env?.lightsOn, nightMeshes, headMat, tailMat, beamMat])
+  }, [env?.lightsOn, nightMeshes, tailMeshes, headMat, tailMat, beamMat])
 
   useFrame((_, dt) => {
     sim.step(Math.min(dt, 0.05))

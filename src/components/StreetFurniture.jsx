@@ -79,9 +79,9 @@ export default function StreetFurniture({ env }) {
     return [poleMesh, headMesh, headMat]
   }, [lamps])
 
-  // sodium-vapour lamps switch on at dusk / heavy weather
+  // sodium-vapour lamps switch on at dusk / heavy weather; dark in daylight
   useEffect(() => {
-    headMat.emissiveIntensity = env?.lightsOn ? 4.5 : 0.25
+    headMat.emissiveIntensity = env?.lightsOn ? 4.5 : 0
   }, [env?.lightsOn, headMat])
 
   return (

@@ -76,7 +76,9 @@ function deriveLook(elev, cloud, rain) {
   const night = elev < -3
   const dusk = elev >= -3 && elev < 10
 
-  const sunIntensity = 3.6 * dayness * (1 - 0.72 * cloud) * (1 - 0.5 * rain)
+  // overcast is bright diffuse light, not gloom — dim the sun less and let
+  // the sky fill lift so a cloudy monsoon day still reads luminous
+  const sunIntensity = 3.6 * dayness * (1 - 0.5 * cloud) * (1 - 0.42 * rain)
   const sunColor = lerpHex('#fff3e0', '#ff9d4d', warm)
 
   let fogColor, fogDensity
@@ -84,11 +86,11 @@ function deriveLook(elev, cloud, rain) {
     fogColor = rain ? '#0b1016' : '#101724'
     fogDensity = 0.0032 + rain * 0.002
   } else if (rain > 0.2) {
-    fogColor = '#6f7b85'
-    fogDensity = 0.005 + rain * 0.002
+    fogColor = '#8994a0'
+    fogDensity = 0.0044 + rain * 0.0018
   } else if (cloud > 0.7) {
-    fogColor = '#aab2b8'
-    fogDensity = 0.0042
+    fogColor = '#c3ccd2'
+    fogDensity = 0.0034
   } else if (dusk) {
     fogColor = '#e6b184'
     fogDensity = 0.0026
@@ -100,14 +102,16 @@ function deriveLook(elev, cloud, rain) {
   return {
     night,
     dusk,
-    lightsOn: elev < 8 || cloud > 0.85 || rain > 0.5,
+    // lights come on for genuine darkness (low sun), heavy rain, or a truly
+    // dark storm sky — NOT merely because it's cloudy in the daytime
+    lightsOn: elev < 6 || rain > 0.6 || (cloud > 0.9 && elev < 16),
     sunIntensity,
     sunColor,
     fogColor,
     fogDensity,
-    hemiIntensity: night ? 0.14 : 0.25 + 0.45 * dayness * (1 - 0.35 * cloud),
-    ambient: night ? 0.06 : 0.1 + 0.1 * cloud * dayness,
-    exposure: night ? 0.9 : 1.05,
+    hemiIntensity: night ? 0.14 : 0.34 + 0.4 * dayness,
+    ambient: night ? 0.06 : 0.12 + 0.16 * cloud * dayness,
+    exposure: night ? 0.9 : 1.08,
     turbidity: 6 + cloud * 12 + rain * 4,
     bloom: night ? 0.95 : rain > 0.2 ? 0.7 : 0.55,
     windowGlow: night ? 1.2 : dusk ? 0.5 : 0.06,
