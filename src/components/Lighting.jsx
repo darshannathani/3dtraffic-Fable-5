@@ -22,32 +22,40 @@ export default function Lighting({ env }) {
     return new THREE.Vector3().setFromSphericalCoords(1, phi, theta)
   }, [env.sunElevation, env.sunAzimuth])
 
-  // rain: simple falling points around the junction
-  const rainGeo = useMemo(() => {
+  // rain: falling points around the junction, each with its own fall speed
+  // so the shower reads as depth-varied real rain, not one rigid sheet
+  const rain = useMemo(() => {
     const N = 2200
     const pos = new Float32Array(N * 3)
+    const spd = new Float32Array(N)
     for (let i = 0; i < N; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 340
       pos[i * 3 + 1] = Math.random() * 120
       pos[i * 3 + 2] = (Math.random() - 0.5) * 340
+      spd[i] = 0.7 + Math.random() * 0.6 // 0.7…1.3× base fall speed
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    return g
+    return { geo: g, spd }
   }, [])
 
   useFrame((_, dt) => {
     // wind-slanted rain
     if (rainRef.current && env.rain > 0.1) {
       const p = rainRef.current.geometry.attributes.position
-      const fall = (55 + env.rain * 40) * dt
+      // clamp the step so a frame hitch (GC/render pause) can't teleport every
+      // drop to the top in one frame — that's what makes rain "stop then dump"
+      const step = Math.min(dt, 1 / 30)
+      const baseFall = (55 + env.rain * 40) * step
       const gust = 10 + env.windStrength * 55
-      const dx = env.windVec[0] * gust * dt
-      const dz = env.windVec[1] * gust * dt
+      const dx = env.windVec[0] * gust * step
+      const dz = env.windVec[1] * gust * step
+      const spd = rain.spd
       for (let i = 0; i < p.count; i++) {
-        let y = p.getY(i) - fall
-        let x = p.getX(i) + dx
-        let z = p.getZ(i) + dz
+        const s = spd[i]
+        let y = p.getY(i) - baseFall * s
+        let x = p.getX(i) + dx * s
+        let z = p.getZ(i) + dz * s
         if (y < 0) { y = 110 + Math.random() * 10; x = (Math.random() - 0.5) * 340; z = (Math.random() - 0.5) * 340 }
         if (x > 170) x -= 340; else if (x < -170) x += 340
         if (z > 170) z -= 340; else if (z < -170) z += 340
@@ -128,7 +136,7 @@ export default function Lighting({ env }) {
       />
 
       {env.rain > 0.1 && (
-        <points ref={rainRef} geometry={rainGeo} frustumCulled={false}>
+        <points ref={rainRef} geometry={rain.geo} frustumCulled={false}>
           <pointsMaterial
             color="#9fb4c4"
             size={0.3 + env.rain * 0.35}
