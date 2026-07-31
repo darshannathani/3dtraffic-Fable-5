@@ -54,13 +54,14 @@ function sampleSP(step, elevated) {
   return out
 }
 
-// wet-road look: asphalt darkens and turns reflective in the rain
-const DRY = { rough: 0.95, metal: 0.0, color: new THREE.Color(ASPHALT) }
-const WET = { rough: 0.28, metal: 0.55, color: new THREE.Color('#1c1e24') }
+// wet-road look: asphalt darkens and picks up a sharp sun sheen in the rain.
+// Phong specular (not PBR metalness) gives the wet glare and costs far less.
+const DRY = { shininess: 4, spec: new THREE.Color('#050505'), color: new THREE.Color(ASPHALT) }
+const WET = { shininess: 110, spec: new THREE.Color('#6a6a6a'), color: new THREE.Color('#1c1e24') }
 function wetParams(wet) {
   return {
-    roughness: THREE.MathUtils.lerp(DRY.rough, WET.rough, wet),
-    metalness: THREE.MathUtils.lerp(DRY.metal, WET.metal, wet),
+    shininess: THREE.MathUtils.lerp(DRY.shininess, WET.shininess, wet),
+    specular: DRY.spec.clone().lerp(WET.spec, wet),
     color: DRY.color.clone().lerp(WET.color, wet),
   }
 }
@@ -79,7 +80,7 @@ export default function Roads({ env }) {
     const gradeSamples = sampleSP(9, false)
 
     // ── FLYOVER DECK: segmental concrete boxes following the arc ──
-    const deckMat = new THREE.MeshStandardMaterial({ color: CONCRETE, roughness: 0.85 })
+    const deckMat = new THREE.MeshLambertMaterial({ color: CONCRETE })
     const deckGeo = new THREE.BoxGeometry(DECK_HALF * 2, 1.7, 7.6)
     deckGeo.translate(0, -0.85, 0)
     const deckMesh = instanced(deckGeo, deckMat, deckSamples)
@@ -89,7 +90,7 @@ export default function Roads({ env }) {
 
     // asphalt wearing course on top of the deck
     const wearGeo = new THREE.BoxGeometry(DECK_HALF * 2 - 1.4, 0.12, 7.6)
-    const wearMat = new THREE.MeshStandardMaterial({ color: ASPHALT, roughness: 0.95 })
+    const wearMat = new THREE.MeshPhongMaterial({ color: ASPHALT, shininess: 4, specular: new THREE.Color('#050505') })
     asphaltMats.push(wearMat)
     list.push(instanced(
       wearGeo, wearMat,
@@ -97,7 +98,7 @@ export default function Roads({ env }) {
     ))
 
     // parapets (both edges, lateral offset baked into geometry)
-    const parMat = new THREE.MeshStandardMaterial({ color: '#c4bca9', roughness: 0.8 })
+    const parMat = new THREE.MeshLambertMaterial({ color: '#c4bca9' })
     for (const side of [-1, 1]) {
       const g = new THREE.BoxGeometry(0.35, 1.05, 7.6)
       g.translate(side * (DECK_HALF - 0.25), 0.55, 0)
@@ -120,7 +121,7 @@ export default function Roads({ env }) {
     }
     const pierGeo = new THREE.BoxGeometry(2.6, 1, 2.3)
     pierGeo.translate(0, 0.5, 0)
-    const pierMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 })
+    const pierMat = new THREE.MeshLambertMaterial({ color: '#ffffff' })
     // photos: mostly bare concrete, a few painted lime/teal/blue murals
     const pierColors = ['#cfc8b6', '#cfc8b6', '#cfc8b6', '#b9d235', '#cfc8b6', '#1f8a8a', '#cfc8b6', '#3b9ad9']
     const pierMesh = instanced(pierGeo, pierMat, pierItems, pierColors)
@@ -131,14 +132,14 @@ export default function Roads({ env }) {
     capGeo.translate(0, 0.75, 0)
     const capMesh = instanced(
       capGeo,
-      new THREE.MeshStandardMaterial({ color: CONCRETE, roughness: 0.85 }),
+      new THREE.MeshLambertMaterial({ color: CONCRETE }),
       capItems,
     )
     capMesh.castShadow = true
     list.push(capMesh)
 
     // ── SP RING RD at-grade service roads (both sides of the piers) ──
-    const svcMat = new THREE.MeshStandardMaterial({ color: ASPHALT, roughness: 0.95 })
+    const svcMat = new THREE.MeshPhongMaterial({ color: ASPHALT, shininess: 4, specular: new THREE.Color('#050505') })
     asphaltMats.push(svcMat)
     for (const side of [-1, 1]) {
       const g = new THREE.BoxGeometry(11, 0.08, 9.6)
@@ -162,21 +163,20 @@ export default function Roads({ env }) {
       }
     }
     const dashGeo = new THREE.BoxGeometry(0.18, 0.02, 1)
-    const dashMat = new THREE.MeshStandardMaterial({ color: MARK_WHITE, roughness: 0.9 })
+    const dashMat = new THREE.MeshLambertMaterial({ color: MARK_WHITE })
     list.push(instanced(dashGeo, dashMat, dashItems))
 
     return { list, asphaltMats }
   }, [])
 
-  // rain makes the road wet: darker, low-roughness, faintly metallic
+  // rain makes the road wet: darker, with a sharp specular sun-sheen
   useEffect(() => {
     for (const m of asphaltMats) {
-      m.roughness = wp.roughness
-      m.metalness = wp.metalness
+      m.shininess = wp.shininess
+      m.specular.copy(wp.specular)
       m.color.copy(wp.color)
-      m.needsUpdate = true
     }
-  }, [wp.roughness, wp.metalness, wp.color, asphaltMats])
+  }, [wp.shininess, wp.specular, wp.color, asphaltMats])
 
   // zebra stripes across each at-grade approach
   const zebra = useMemo(() => {
@@ -205,10 +205,10 @@ export default function Roads({ env }) {
       <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
         <mesh rotation-x={-Math.PI / 2} position={[2, 0.012, 0]} receiveShadow>
           <planeGeometry args={[76, 27]} />
-          <meshStandardMaterial
+          <meshPhongMaterial
             color={`#${wp.color.getHexString()}`}
-            roughness={wp.roughness}
-            metalness={wp.metalness}
+            shininess={wp.shininess}
+            specular={`#${wp.specular.getHexString()}`}
           />
         </mesh>
       </group>
@@ -220,22 +220,22 @@ export default function Roads({ env }) {
       <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
         <mesh rotation-x={-Math.PI / 2} position={[(L + 24) / 2, 0.02, 0]} receiveShadow>
           <planeGeometry args={[L - 20, 25]} />
-          <meshStandardMaterial
+          <meshPhongMaterial
             color={`#${wp.color.getHexString()}`}
-            roughness={wp.roughness}
-            metalness={wp.metalness}
+            shininess={wp.shininess}
+            specular={`#${wp.specular.getHexString()}`}
           />
         </mesh>
         {/* BRTS corridor: paler concrete running surface in the median */}
         <mesh rotation-x={-Math.PI / 2} position={[(L + 60) / 2, 0.035, 0]}>
           <planeGeometry args={[L - 60, 7]} />
-          <meshStandardMaterial color="#47474d" roughness={0.9} />
+          <meshLambertMaterial color="#47474d" />
         </mesh>
         {/* median kerbs separating BRTS from general lanes */}
         {[-5.5, 5.5].map(off => (
           <mesh key={off} position={[(L + 70) / 2, 0.18, off]} castShadow>
             <boxGeometry args={[L - 80, 0.36, 0.5]} />
-            <meshStandardMaterial color="#9a9184" roughness={0.9} />
+            <meshLambertMaterial color="#9a9184" />
           </mesh>
         ))}
         {/* lane dashes: two general lanes on each side of the bus corridor */}
@@ -246,7 +246,7 @@ export default function Roads({ env }) {
               position={[36 + k * 8, 0.055, off]}
             >
               <boxGeometry args={[2.6, 0.02, 0.18]} />
-              <meshStandardMaterial color={MARK_WHITE} roughness={0.9} />
+              <meshLambertMaterial color={MARK_WHITE} />
             </mesh>
           )),
         )}
@@ -254,23 +254,23 @@ export default function Roads({ env }) {
         {[-12.1, 12.1].map(off => (
           <mesh key={off} position={[(L + 40) / 2, 0.05, off]}>
             <boxGeometry args={[L - 44, 0.02, 0.16]} />
-            <meshStandardMaterial color={MARK_WHITE} roughness={0.9} />
+            <meshLambertMaterial color={MARK_WHITE} />
           </mesh>
         ))}
         {/* BRTS station platform + red roof (Janmarg style) */}
         <group position={[78, 0, 0]}>
           <mesh position-y={0.5} castShadow>
             <boxGeometry args={[34, 1, 2.8]} />
-            <meshStandardMaterial color="#b9b2a4" roughness={0.9} />
+            <meshLambertMaterial color="#b9b2a4" />
           </mesh>
           <mesh position-y={3.4} castShadow>
             <boxGeometry args={[35, 0.25, 3.6]} />
-            <meshStandardMaterial color="#8c2730" roughness={0.55} metalness={0.3} />
+            <meshLambertMaterial color="#8c2730" />
           </mesh>
           {[-14, -7, 0, 7, 14].map(ox => (
             <mesh key={ox} position={[ox, 1.9, 0]}>
               <cylinderGeometry args={[0.09, 0.09, 2.8, 6]} />
-              <meshStandardMaterial color="#4c5057" metalness={0.6} roughness={0.5} />
+              <meshPhongMaterial color="#4c5057" shininess={40} specular="#2a2d33" />
             </mesh>
           ))}
         </group>
@@ -278,7 +278,7 @@ export default function Roads({ env }) {
         {[-1, 1].map(sgn => (
           <mesh key={sgn} position={[(L + 24) / 2, 0.12, sgn * 14.4]} receiveShadow>
             <boxGeometry args={[L - 20, 0.24, 3.6]} />
-            <meshStandardMaterial color="#9a8f80" roughness={0.95} />
+            <meshLambertMaterial color="#9a8f80" />
           </mesh>
         ))}
       </group>
@@ -287,11 +287,11 @@ export default function Roads({ env }) {
       <group position={[JC.x, 0, JC.z]} rotation-y={-thW}>
         <mesh rotation-x={-Math.PI / 2} position={[(L + 20) / 2, 0.02, 0]} receiveShadow>
           <planeGeometry args={[L - 24, 7]} />
-          <meshStandardMaterial color={ASPHALT_OLD} roughness={0.97} />
+          <meshLambertMaterial color={ASPHALT_OLD} />
         </mesh>
         <mesh position={[(L + 20) / 2, 0.05, 0]}>
           <boxGeometry args={[L - 30, 0.02, 0.15]} />
-          <meshStandardMaterial color={MARK_YELLOW} roughness={0.9} />
+          <meshLambertMaterial color={MARK_YELLOW} />
         </mesh>
       </group>
 
@@ -299,7 +299,7 @@ export default function Roads({ env }) {
       {zebra.map((zc, i) => (
         <mesh key={i} position={[zc.x, 0.055, zc.z]} rotation-y={zc.ry}>
           <boxGeometry args={[0.62, 0.02, 3.2]} />
-          <meshStandardMaterial color={MARK_WHITE} roughness={0.9} />
+          <meshLambertMaterial color={MARK_WHITE} />
         </mesh>
       ))}
     </group>

@@ -110,12 +110,12 @@ export default function Nature({ env }) {
 
     const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 2.4, 5)
     trunkGeo.translate(0, 1.2, 0)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a4632', roughness: 1 })
+    const trunkMat = new THREE.MeshLambertMaterial({ color: '#5a4632' })
     const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length)
 
     const canGeo = new THREE.IcosahedronGeometry(1.9, 0)
     canGeo.translate(0, 3.6, 0)
-    const canMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true })
+    const canMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true })
     makeSway(canMat, 2.0) // sway the canopy crowns, trunks stay planted
     const canMesh = new THREE.InstancedMesh(canGeo, canMat, trees.length)
 
@@ -148,7 +148,7 @@ export default function Nature({ env }) {
     }
     const bushGeo = new THREE.IcosahedronGeometry(0.9, 0)
     bushGeo.translate(0, 0.6, 0)
-    const bushMat = new THREE.MeshStandardMaterial({ color: '#42622f', roughness: 1, flatShading: true })
+    const bushMat = new THREE.MeshLambertMaterial({ color: '#42622f', flatShading: true })
     makeSway(bushMat, 0.2)
     const bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushItems.length)
     bushItems.forEach((b, i) => {
@@ -162,9 +162,7 @@ export default function Nature({ env }) {
 
   const groundTex = useMemo(groundTexture, [])
 
-  // wet earth: darker + a touch reflective when it rains
-  const groundRough = THREE.MathUtils.lerp(1, 0.55, wet)
-  const groundMetal = THREE.MathUtils.lerp(0, 0.28, wet)
+  // wet earth: simply darkens when it rains (no env map to reflect anyway)
   const groundColor = `#${new THREE.Color('#ffffff').lerp(new THREE.Color('#7d7468'), wet).getHexString()}`
 
   // drive the foliage sway: a gentle base breeze + the live wind
@@ -183,12 +181,7 @@ export default function Nature({ env }) {
       {/* dusty ground plane */}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
         <circleGeometry args={[560, 64]} />
-        <meshStandardMaterial
-          map={groundTex}
-          color={groundColor}
-          roughness={groundRough}
-          metalness={groundMetal}
-        />
+        <meshLambertMaterial map={groundTex} color={groundColor} />
       </mesh>
 
       <primitive object={trunks} />

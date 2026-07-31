@@ -29,7 +29,7 @@ export default function Pedestrians() {
     const body = new THREE.BoxGeometry(0.34, 0.95, 0.28); body.translate(0, 0.55, 0)
     const head = new THREE.BoxGeometry(0.24, 0.26, 0.24); head.translate(0, 1.16, 0)
     const geo = mergeGeometries([body, head])
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 })
+    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' })
 
     const { armLength: L, arms } = JUNCTION
     const thE = arms[1].angle, thW = arms[3].angle

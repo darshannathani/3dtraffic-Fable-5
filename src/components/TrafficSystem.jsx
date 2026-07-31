@@ -115,13 +115,13 @@ export default function TrafficSystem({ sim, env, heat = true }) {
     meshes, nightMeshes, tailMeshes, brakeMeshes, baseColors,
     headMat, tailMat, beamMat,
   } = useMemo(() => {
-    const headMat = new THREE.MeshStandardMaterial({
+    const headMat = new THREE.MeshLambertMaterial({
       color: '#151515',
       emissive: '#ffedc2',
       emissiveIntensity: 0,
       toneMapped: true,
     })
-    const tailMat = new THREE.MeshStandardMaterial({
+    const tailMat = new THREE.MeshLambertMaterial({
       color: '#150404',
       emissive: '#ff2412',
       emissiveIntensity: 0,
@@ -155,10 +155,13 @@ export default function TrafficSystem({ sim, env, heat = true }) {
       const count = sim.typeCounts[ti]
       if (!count) return null
       const geo = makeGeometry(T.id)
-      const mat = new THREE.MeshStandardMaterial({
+      // Phong, not Standard: the scene has no environment map, so PBR
+      // metalness reflects nothing and just costs fill. Phong gives real
+      // sun glints on the cars and is markedly cheaper per pixel.
+      const mat = new THREE.MeshPhongMaterial({
         color: '#ffffff',
-        roughness: T.id === 'car' ? 0.35 : 0.55,
-        metalness: T.id === 'car' ? 0.55 : 0.25,
+        shininess: T.id === 'car' ? 60 : 22,
+        specular: new THREE.Color(T.id === 'car' ? '#5a5a5a' : '#2a2a2a'),
       })
       const mesh = new THREE.InstancedMesh(geo, mat, count)
       // vehicles no longer cast shadows: keeping them out of the shadow map is

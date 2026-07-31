@@ -163,36 +163,35 @@ export default function Buildings({ env }) {
 
   // shared materials (mutated by the env effect)
   const mats = useMemo(() => {
-    const facade = new THREE.MeshStandardMaterial({
+    // Lambert throughout: no env map means PBR reflections render nothing,
+    // so matte Lambert looks the same at a fraction of the per-pixel cost.
+    const facade = new THREE.MeshLambertMaterial({
       map: tex, emissiveMap: tex, emissive: '#ffb168',
-      emissiveIntensity: 0.35, roughness: 0.85, metalness: 0.05,
+      emissiveIntensity: 0.35,
     })
     // plain dark roof — rooftops have no window lights
-    const roof = new THREE.MeshStandardMaterial({ color: '#6e685f', roughness: 0.95 })
-    const shopfront = new THREE.MeshStandardMaterial({
+    const roof = new THREE.MeshLambertMaterial({ color: '#6e685f' })
+    const shopfront = new THREE.MeshLambertMaterial({
       color: '#2a2118',
       emissive: '#ffd898',
       emissiveIntensity: 0.3,
-      roughness: 0.4,
-      metalness: 0.2,
     })
-    const signs = SIGN_COLORS.map(c => new THREE.MeshStandardMaterial({
-      color: '#141414', emissive: c, emissiveIntensity: 0.4, roughness: 0.6,
+    const signs = SIGN_COLORS.map(c => new THREE.MeshLambertMaterial({
+      color: '#141414', emissive: c, emissiveIntensity: 0.4,
     }))
-    const glass = new THREE.MeshStandardMaterial({
+    const glass = new THREE.MeshPhongMaterial({
       color: '#16283c',
-      roughness: 0.12,
-      metalness: 0.9,
+      shininess: 90,
+      specular: new THREE.Color('#7d97b5'),
       emissive: '#3a5a80',
       emissiveIntensity: 0.15,
     })
     const nameTex = nameTexture('SATYAMEV ELITE')
-    const nameBoard = new THREE.MeshStandardMaterial({
+    const nameBoard = new THREE.MeshLambertMaterial({
       map: nameTex,
       emissiveMap: nameTex,
       emissive: '#ffffff',
       emissiveIntensity: 0.4,
-      roughness: 0.7,
     })
     return { facade, roof, shopfront, signs, glass, nameBoard }
   }, [tex])
@@ -227,7 +226,7 @@ export default function Buildings({ env }) {
   const farMesh = useMemo(() => {
     const geo = new THREE.BoxGeometry(1, 1, 1)
     geo.translate(0, 0.5, 0)
-    const mat = new THREE.MeshStandardMaterial({ color: '#7d6f66', roughness: 1 })
+    const mat = new THREE.MeshLambertMaterial({ color: '#7d6f66' })
     const mesh = new THREE.InstancedMesh(geo, mat, far.length)
     const m = new THREE.Matrix4()
     const p = new THREE.Vector3()
@@ -275,7 +274,7 @@ export default function Buildings({ env }) {
     const stand = new THREE.BoxGeometry(1.7, 0.4, 1.7)
     stand.translate(0, 0.2, 0)
     const geo = mergeGeometries([drum, stand])
-    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 })
+    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' })
     const mesh = new THREE.InstancedMesh(geo, mat, tanks.length)
     const m = new THREE.Matrix4()
     const p = new THREE.Vector3()
@@ -400,7 +399,7 @@ export default function Buildings({ env }) {
       {/* tower under construction with green netting (NW, from the photos) */}
       <mesh position={[-72, 30, -110]} rotation-y={-0.2} castShadow>
         <boxGeometry args={[24, 60, 22]} />
-        <meshStandardMaterial color="#5e7a5a" roughness={0.95} />
+        <meshLambertMaterial color="#5e7a5a" />
       </mesh>
     </group>
   )

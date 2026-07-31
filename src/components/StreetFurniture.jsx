@@ -71,12 +71,12 @@ export default function StreetFurniture({ env }) {
 
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.13, 7.4, 6)
     poleGeo.translate(0, 3.7, 0)
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#3c4046', roughness: 0.7, metalness: 0.5 })
+    const poleMat = new THREE.MeshLambertMaterial({ color: '#3c4046' })
     const poleMesh = new THREE.InstancedMesh(poleGeo, poleMat, lamps.length)
 
     const headGeo = new THREE.SphereGeometry(0.32, 10, 8)
     headGeo.translate(0, 7.5, 0)
-    const headMat = new THREE.MeshStandardMaterial({
+    const headMat = new THREE.MeshLambertMaterial({
       color: '#ffb763',
       emissive: '#ffa04d',
       emissiveIntensity: 4.5,
@@ -126,11 +126,11 @@ export default function StreetFurniture({ env }) {
       <group position={[JC.x - 6, 0, JC.z + 16]} rotation-y={0.4}>
         <mesh position-y={1.1} castShadow>
           <boxGeometry args={[2.2, 2.2, 1.6]} />
-          <meshStandardMaterial color="#c9a227" roughness={0.8} />
+          <meshLambertMaterial color="#c9a227" />
         </mesh>
         <mesh position={[2.2, 0.35, 0.4]}>
           <boxGeometry args={[1.8, 0.12, 0.6]} />
-          <meshStandardMaterial color="#8a8276" roughness={0.9} />
+          <meshLambertMaterial color="#8a8276" />
         </mesh>
       </group>
     </group>
