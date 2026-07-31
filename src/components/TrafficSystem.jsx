@@ -161,7 +161,10 @@ export default function TrafficSystem({ sim, env, heat = true }) {
         metalness: T.id === 'car' ? 0.55 : 0.25,
       })
       const mesh = new THREE.InstancedMesh(geo, mat, count)
-      mesh.castShadow = true
+      // vehicles no longer cast shadows: keeping them out of the shadow map is
+      // what lets the map bake once (see Lighting) instead of re-rendering the
+      // whole fleet every frame — the biggest single framerate win
+      mesh.castShadow = false
       mesh.receiveShadow = false
       mesh.frustumCulled = false
       const palette = PALETTES[T.id]

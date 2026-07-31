@@ -11,9 +11,21 @@ import { Sky, Stars } from '@react-three/drei'
 export default function Lighting({ env }) {
   const rainRef = useRef()
   const flashRef = useRef()
+  const sunRef = useRef()
   const strike = useRef({ cool: 3, level: 0 })
   const gl = useThree(s => s.gl)
   useEffect(() => { gl.toneMappingExposure = env.exposure }, [env.exposure, gl])
+
+  // The scene now casts STATIC shadows only (buildings, flyover, trees), so the
+  // shadow map is baked once instead of re-rendering the whole scene every
+  // frame — the single biggest framerate win. We only re-bake when the sun
+  // actually moves (its minute tick) or day↔night flips the light.
+  useEffect(() => {
+    const l = sunRef.current
+    if (!l) return
+    l.shadow.autoUpdate = false
+    l.shadow.needsUpdate = true
+  }, [env.sunElevation, env.sunAzimuth, env.night])
 
   // real sun direction → three.js (north = -Z, east = +X)
   const sunPos = useMemo(() => {
@@ -96,6 +108,7 @@ export default function Lighting({ env }) {
 
       {/* the sun (or, at night, a faint cool moon fill) */}
       <directionalLight
+        ref={sunRef}
         position={
           env.night
             ? [80, 200, -60]
@@ -104,8 +117,8 @@ export default function Lighting({ env }) {
         intensity={env.night ? 0.6 : Math.max(env.sunIntensity, 0.05)}
         color={env.night ? '#7d90c9' : env.sunColor}
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
         shadow-camera-left={-190}
         shadow-camera-right={190}
         shadow-camera-top={190}
