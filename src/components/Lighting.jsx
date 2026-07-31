@@ -104,8 +104,8 @@ export default function Lighting({ env }) {
         intensity={env.night ? 0.6 : Math.max(env.sunIntensity, 0.05)}
         color={env.night ? '#7d90c9' : env.sunColor}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
         shadow-camera-left={-190}
         shadow-camera-right={190}
         shadow-camera-top={190}

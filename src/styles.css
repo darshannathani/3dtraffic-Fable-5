@@ -303,8 +303,8 @@ input[type='range'] {
 .hud-toggle:active { transform: translateY(0); }
 .hud-toggle-glyph { font-size: 14px; line-height: 1; }
 
-/* wallpaper mode: fade all chrome, keep only the toggle (dimmed until hover) */
-.hud--wallpaper .hud-title,
+/* wallpaper mode: fade the controls, but keep the title as a wallpaper caption
+   (and the toggle, dimmed until hover) */
 .hud--wallpaper .hud-panel,
 .hud--wallpaper .hud-foot,
 .hud--wallpaper .hud-credit {

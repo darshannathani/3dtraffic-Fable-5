@@ -52,10 +52,9 @@ export default function App() {
   const [heat, setHeat] = useState(true)
   const [overlay, setOverlay] = useState(true)
 
-  // Adaptive render resolution: stay crisp (up to 1.5×) when the GPU keeps up,
-  // and scale the pixel ratio down (never below 0.75×) when frames drop — this
-  // is what rescues the framerate, since every post-processing pass and the
-  // main render both cost in proportion to pixel count.
+  // Adaptive render resolution. Floor at 1.0 so it never gets soft/"sloppy" —
+  // the real framerate wins come from cutting per-frame work (lighter shadows,
+  // heavy post passes gated to Cinematic), so resolution only trims the top.
   const [dpr, setDpr] = useState(1.5)
 
   // live data drives the sim (overall + per-arm); fixed light vehicle density
@@ -80,7 +79,7 @@ export default function App() {
       >
         <PerformanceMonitor
           onChange={({ factor }) =>
-            setDpr(Math.round((0.75 + 0.75 * factor) * 100) / 100)
+            setDpr(Math.round((1 + 0.5 * factor) * 100) / 100)
           }
         />
         <Suspense fallback={null}>
@@ -92,7 +91,7 @@ export default function App() {
           <Pedestrians />
           <CongestionOverlay sim={sim} visible={overlay} />
           <TrafficSystem sim={sim} env={env} heat={heat} />
-          {fx && <Effects env={env} />}
+          {fx && <Effects env={env} cinematic={cinematic} />}
           <CameraRig cinematic={cinematic} />
         </Suspense>
       </Canvas>

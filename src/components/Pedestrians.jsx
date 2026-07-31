@@ -67,7 +67,9 @@ export default function Pedestrians() {
 
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(geo, mat, peds.length)
-    m.castShadow = true
+    // pedestrians don't cast shadows: 51 extra casters in every frame's shadow
+    // pass for specks that are barely visible from the camera height
+    m.castShadow = false
     m.frustumCulled = false
     const c = new THREE.Color()
     peds.forEach((pd, i) => { c.set(pd.color); m.setColorAt(i, c) })
