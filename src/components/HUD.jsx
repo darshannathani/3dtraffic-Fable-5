@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { JUNCTION } from '../config.js'
 
 // same green→amber→red ramp as the 3D heatmap, for the arm bars
@@ -34,8 +35,31 @@ export default function HUD({
   const armFlow = stats?.armFlow ?? [1, 1, 1, 1]
   const queues = stats?.queues ?? [0, 0, 0, 0]
 
+  // Wallpaper mode — hide all UI chrome so the live 3D scene fills the screen.
+  const [chrome, setChrome] = useState(true)
+
+  // Press "H" (or Escape while hidden) to toggle the interface.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'h' || e.key === 'H') setChrome(c => !c)
+      else if (e.key === 'Escape') setChrome(true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
-    <div className="hud">
+    <div className={`hud ${chrome ? '' : 'hud--wallpaper'}`}>
+      <button
+        className="hud-toggle"
+        onClick={() => setChrome(c => !c)}
+        aria-pressed={!chrome}
+        title={chrome ? 'Hide interface (H)' : 'Show interface (H)'}
+      >
+        <span className="hud-toggle-glyph">{chrome ? '⤢' : '⤡'}</span>
+        <span className="hud-toggle-label">{chrome ? 'Wallpaper' : 'Show UI'}</span>
+      </button>
+
       <header className="hud-title">
         <div className="hud-local">{JUNCTION.nameLocal}</div>
         <h1>{JUNCTION.name}</h1>
