@@ -34,46 +34,58 @@ export default function Lighting({ env }) {
     return new THREE.Vector3().setFromSphericalCoords(1, phi, theta)
   }, [env.sunElevation, env.sunAzimuth])
 
-  // rain: falling points around the junction, each with its own fall speed
-  // so the shower reads as depth-varied real rain, not one rigid sheet
+  // rain: each drop is a short wind-slanted STREAK (a line segment), not a
+  // dot — that's what actually reads as rain on screen. We keep a head point
+  // per drop and stretch a tail back along its velocity every frame.
+  const RAIN_N = 6500
   const rain = useMemo(() => {
-    const N = 2200
-    const pos = new Float32Array(N * 3)
-    const spd = new Float32Array(N)
-    for (let i = 0; i < N; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 340
-      pos[i * 3 + 1] = Math.random() * 120
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 340
-      spd[i] = 0.7 + Math.random() * 0.6 // 0.7…1.3× base fall speed
+    const positions = new Float32Array(RAIN_N * 2 * 3) // 2 verts / streak
+    const heads = new Float32Array(RAIN_N * 3)
+    const spd = new Float32Array(RAIN_N)
+    for (let i = 0; i < RAIN_N; i++) {
+      heads[i * 3] = (Math.random() - 0.5) * 360
+      heads[i * 3 + 1] = Math.random() * 130
+      heads[i * 3 + 2] = (Math.random() - 0.5) * 360
+      spd[i] = 0.75 + Math.random() * 0.55 // 0.75…1.3× base fall speed
     }
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    return { geo: g, spd }
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    return { geo: g, heads, spd, positions }
   }, [])
 
   useFrame((_, dt) => {
-    // wind-slanted rain
+    // wind-slanted rain streaks
     if (rainRef.current && env.rain > 0.1) {
-      const p = rainRef.current.geometry.attributes.position
+      const { heads, spd, positions } = rain
       // clamp the step so a frame hitch (GC/render pause) can't teleport every
       // drop to the top in one frame — that's what makes rain "stop then dump"
       const step = Math.min(dt, 1 / 30)
-      const baseFall = (55 + env.rain * 40) * step
+      const fall = 62 + env.rain * 40 // m/s downward
       const gust = 10 + env.windStrength * 55
-      const dx = env.windVec[0] * gust * step
-      const dz = env.windVec[1] * gust * step
-      const spd = rain.spd
-      for (let i = 0; i < p.count; i++) {
+      const wx = env.windVec[0] * gust
+      const wz = env.windVec[1] * gust
+      // longer, heavier streaks the harder it rains
+      const streakLen = 3.2 + env.rain * 4.5
+      for (let i = 0; i < RAIN_N; i++) {
         const s = spd[i]
-        let y = p.getY(i) - baseFall * s
-        let x = p.getX(i) + dx * s
-        let z = p.getZ(i) + dz * s
-        if (y < 0) { y = 110 + Math.random() * 10; x = (Math.random() - 0.5) * 340; z = (Math.random() - 0.5) * 340 }
-        if (x > 170) x -= 340; else if (x < -170) x += 340
-        if (z > 170) z -= 340; else if (z < -170) z += 340
-        p.setXYZ(i, x, y, z)
+        const i3 = i * 3
+        let x = heads[i3] + wx * s * step
+        let y = heads[i3 + 1] - fall * s * step
+        let z = heads[i3 + 2] + wz * s * step
+        if (y < 0) { y = 120 + Math.random() * 12; x = (Math.random() - 0.5) * 360; z = (Math.random() - 0.5) * 360 }
+        if (x > 180) x -= 360; else if (x < -180) x += 360
+        if (z > 180) z -= 360; else if (z < -180) z += 360
+        heads[i3] = x; heads[i3 + 1] = y; heads[i3 + 2] = z
+        // tail = head pulled back along the velocity direction by streakLen
+        const vx = wx * s, vy = -fall * s, vz = wz * s
+        const inv = streakLen / Math.hypot(vx, vy, vz)
+        const j = i * 6
+        positions[j] = x; positions[j + 1] = y; positions[j + 2] = z
+        positions[j + 3] = x - vx * inv
+        positions[j + 4] = y - vy * inv
+        positions[j + 5] = z - vz * inv
       }
-      p.needsUpdate = true
+      rainRef.current.geometry.attributes.position.needsUpdate = true
     }
 
     // lightning: brief sky-wide flashes during thunderstorms
@@ -149,16 +161,15 @@ export default function Lighting({ env }) {
       />
 
       {env.rain > 0.1 && (
-        <points ref={rainRef} geometry={rain.geo} frustumCulled={false}>
-          <pointsMaterial
-            color="#9fb4c4"
-            size={0.3 + env.rain * 0.35}
+        <lineSegments ref={rainRef} geometry={rain.geo} frustumCulled={false}>
+          <lineBasicMaterial
+            color={env.night ? '#cfdcea' : '#eef4fa'}
             transparent
-            opacity={0.3 + env.rain * 0.35}
+            opacity={0.5 + env.rain * 0.4}
             depthWrite={false}
-            sizeAttenuation
+            toneMapped={false}
           />
-        </points>
+        </lineSegments>
       )}
     </>
   )
