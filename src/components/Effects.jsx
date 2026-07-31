@@ -20,7 +20,13 @@ export default function Effects({ env }) {
     // multisampling=0: MSAA on top of N8AO+Bloom+DoF at high DPR murders
     // the framerate. Keep the post pipeline cheap; edges stay acceptable.
     <EffectComposer multisampling={0}>
-      <N8AO aoRadius={4} intensity={2.4} distanceFalloff={1.2} quality="performance" />
+      <N8AO
+        aoRadius={4}
+        intensity={2.4}
+        distanceFalloff={1.2}
+        quality="performance"
+        halfRes
+      />
       <Bloom
         intensity={(env?.bloom ?? LOOK.BLOOM_STRENGTH) + wet * 0.25}
         luminanceThreshold={night ? 0.75 : LOOK.BLOOM_THRESHOLD}
@@ -31,6 +37,7 @@ export default function Effects({ env }) {
         target={[0, 2, 0]}
         focalLength={0.014}
         bokehScale={LOOK.DOF_BOKEH}
+        resolutionScale={0.5}
       />
       <HueSaturation saturation={storm ? -0.12 : night ? 0.02 : 0.1} />
       <BrightnessContrast

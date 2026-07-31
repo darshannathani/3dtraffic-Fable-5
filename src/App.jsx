@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
+import { PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 
 import { JUNCTION } from './config.js'
@@ -51,6 +52,12 @@ export default function App() {
   const [heat, setHeat] = useState(true)
   const [overlay, setOverlay] = useState(true)
 
+  // Adaptive render resolution: stay crisp (up to 1.5×) when the GPU keeps up,
+  // and scale the pixel ratio down (never below 0.75×) when frames drop — this
+  // is what rescues the framerate, since every post-processing pass and the
+  // main render both cost in proportion to pixel count.
+  const [dpr, setDpr] = useState(1.5)
+
   // live data drives the sim (overall + per-arm); fixed light vehicle density
   useEffect(() => {
     sim.congestion = flow.factor
@@ -62,7 +69,7 @@ export default function App() {
     <div className="app">
       <Canvas
         shadows={{ type: THREE.PCFSoftShadowMap }}
-        dpr={[1, 1.5]}
+        dpr={dpr}
         camera={{ position: [142, 90, -50], fov: 42, near: 0.5, far: 1600 }}
         gl={{
           antialias: true,
@@ -71,6 +78,11 @@ export default function App() {
           outputColorSpace: THREE.SRGBColorSpace,
         }}
       >
+        <PerformanceMonitor
+          onChange={({ factor }) =>
+            setDpr(Math.round((0.75 + 0.75 * factor) * 100) / 100)
+          }
+        />
         <Suspense fallback={null}>
           <Lighting env={env} />
           <Nature env={env} />
