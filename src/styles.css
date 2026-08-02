@@ -252,59 +252,19 @@ input[type='range'] {
   border-color: var(--amber);
 }
 
-.hud-foot {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  color: rgba(244, 234, 217, 0.45);
-  text-shadow: 0 1px 6px rgba(0,0,0,0.5);
-}
-
 .hud-credit {
   position: absolute;
   right: 32px;
   bottom: 28px;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  color: rgba(244, 234, 217, 0.6);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: rgba(244, 234, 217, 0.55);
   text-shadow: 0 1px 8px rgba(0,0,0,0.6);
 }
 
-/* ── wallpaper toggle — floating liquid-glass pill ───────────────── */
-.hud-toggle {
-  position: absolute;
-  top: 28px;
-  right: 32px;
-  z-index: 5;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 15px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink);
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 50%), var(--panel);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
-  cursor: pointer;
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.3) inset,
-    0 10px 28px -10px rgba(0, 0, 0, 0.6);
-  transition: transform 0.2s ease, background 0.2s ease, opacity 0.4s ease;
-}
-.hud-toggle:hover { transform: translateY(-1px); }
-.hud-toggle:active { transform: translateY(0); }
-.hud-toggle-glyph { font-size: 14px; line-height: 1; }
-
-/* wallpaper mode: fade the controls, but keep the title as a wallpaper caption
-   (and the toggle, dimmed until hover) */
+/* wallpaper mode (toggle with "W"): fade the controls,
+   keep the title as a wallpaper caption */
 .hud--wallpaper .hud-panel,
 .hud--wallpaper .hud-foot,
 .hud--wallpaper .hud-credit {
@@ -313,20 +273,108 @@ input[type='range'] {
   pointer-events: none;
   transition: opacity 0.5s ease, transform 0.5s ease;
 }
-.hud--wallpaper .hud-toggle { opacity: 0.35; }
-.hud--wallpaper .hud-toggle:hover { opacity: 1; }
 
 /* smooth the chrome fading back in */
 .hud-title, .hud-panel, .hud-foot, .hud-credit {
   transition: opacity 0.5s ease, transform 0.5s ease;
 }
 
+/* keybindings hint + overlay */
+.keys-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: rgba(244, 234, 217, 0.45);
+  text-shadow: 0 1px 6px rgba(0,0,0,0.5);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 6px;
+  color: var(--ink);
+  background: rgba(244, 234, 217, 0.08);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+}
+
+.keys-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 7, 5, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 20;
+  pointer-events: none;
+  animation: keys-fade 0.14s ease-out;
+}
+
+@keyframes keys-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.keys-panel {
+  min-width: 320px;
+  padding: 22px 26px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+}
+
+.keys-panel-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 16px;
+}
+
+.keys-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.keys-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.keys-combo { display: flex; gap: 5px; }
+
+.keys-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hud-chip.live .dot { animation: none; }
   .bar-fill { transition: none; }
-  .hud-toggle,
   .hud--wallpaper .hud-title,
   .hud--wallpaper .hud-panel,
   .hud--wallpaper .hud-foot,
   .hud--wallpaper .hud-credit { transition: opacity 0.2s ease; }
+  .keys-overlay { animation: none; }
 }

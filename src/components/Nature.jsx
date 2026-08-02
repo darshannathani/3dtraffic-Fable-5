@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { JUNCTION } from '../config.js'
-import { JC, spCenterline } from '../sim/routes.js'
+import {
+  JC, spCenterline, armCurve, armLength, curvePoint,
+} from '../sim/routes.js'
+import { pointClear } from '../sim/buildings.js'
 
 function mulberry32(seed) {
   return function () {
@@ -18,14 +20,14 @@ function groundTexture() {
   const cv = document.createElement('canvas')
   cv.width = cv.height = 256
   const g = cv.getContext('2d')
-  g.fillStyle = '#93866f'
+  g.fillStyle = '#b4aea3'
   g.fillRect(0, 0, 256, 256)
   const rnd = mulberry32(404)
   for (let i = 0; i < 1400; i++) {
     const r = 4 + rnd() * 30
     const x = rnd() * 256, y = rnd() * 256
     const shade = 0.6 + rnd() * 0.5
-    g.fillStyle = `rgba(${Math.floor(120 * shade)}, ${Math.floor(106 * shade)}, ${Math.floor(84 * shade)}, 0.14)`
+    g.fillStyle = `rgba(${Math.floor(150 * shade)}, ${Math.floor(142 * shade)}, ${Math.floor(126 * shade)}, 0.12)`
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
   }
   const tex = new THREE.CanvasTexture(cv)
@@ -59,44 +61,45 @@ function makeSway(mat, base) {
 }
 
 /** Dusty ground, avenue trees, Ambli median greenery. */
+const E = 1
+
 export default function Nature({ env }) {
-  const { armLength: L, arms } = JUNCTION
-  const thE = arms[1].angle
   const wet = env?.wetness ?? 0
 
   const trees = useMemo(() => {
     const rnd = mulberry32(88)
     const list = []
-    const push = (x, z, sMin, sMax) =>
+    // nothing gets planted on tarmac or on someone's roof
+    const push = (x, z, sMin, sMax, margin = 2.5) => {
+      if (!pointClear(x, z, margin)) return
       list.push({ x, z, s: sMin + rnd() * (sMax - sMin), tone: rnd() })
+    }
 
-    // avenue trees along Ambli Rd pavements (like the median greens in photos)
-    const cE = Math.cos(thE), sE = Math.sin(thE)
-    for (let t = 40; t < L - 10; t += 19) {
-      for (const off of [-15.5, 15.5]) {
-        push(JC.x + cE * t - sE * off, JC.z + sE * t + cE * off, 0.9, 1.6)
+    // avenue trees along the Ambli Rd pavements
+    const eArm = armCurve(E)
+    const eLen = armLength(E)
+    if (eArm) {
+      for (let t = 40; t < eLen - 10; t += 19) {
+        for (const off of [-16.5, 16.5]) {
+          const p = curvePoint(eArm, t, off)
+          push(p.x, p.z, 0.9, 1.6)
+        }
       }
     }
-    // trees flanking SP Ring Rd service roads (follow the real curve)
+    // trees flanking the SP Ring Rd service roads, clear of the carriageways
     const sp = spCenterline()
     const spLen = sp.getLength()
     for (let d = 14; d < spLen - 10; d += 26) {
-      const p = sp.getPointAt(d / spLen)
-      const tan = sp.getTangentAt(d / spLen)
-      const left = [tan.z, -tan.x]
-      for (const off of [-24, 24]) {
-        push(
-          p.x + left[0] * off + (rnd() - 0.5) * 3,
-          p.z + left[1] * off + (rnd() - 0.5) * 3,
-          0.8, 1.5,
-        )
+      for (const off of [-34, 23]) {
+        const p = curvePoint(sp, d, off)
+        push(p.x + (rnd() - 0.5) * 3, p.z + (rnd() - 0.5) * 3, 0.8, 1.5)
       }
     }
     // loose scatter in the blocks
-    for (let k = 0; k < 70; k++) {
+    for (let k = 0; k < 220; k++) {
       const a = rnd() * Math.PI * 2
-      const r = 75 + rnd() * 200
-      push(Math.cos(a) * r, Math.sin(a) * r, 0.7, 1.8)
+      const r = 60 + rnd() * 260
+      push(Math.cos(a) * r, Math.sin(a) * r, 0.7, 1.8, 3)
     }
     return list
   }, [])
@@ -132,18 +135,19 @@ export default function Nature({ env }) {
     canMesh.castShadow = true
     trunkMesh.castShadow = true
 
-    // hedge bushes in the Ambli median gaps (either side of BRTS lanes)
+    // hedge bushes in the Ambli median, either side of the BRTS lanes.
+    // The gap must track the station platform in Roads.jsx (centred at 88 m).
     const rnd = mulberry32(31)
     const bushItems = []
-    const cE = Math.cos(thE), sE = Math.sin(thE)
-    for (let t = 42; t < L - 20; t += 6) {
-      if (t > 58 && t < 100) continue // station gap
-      for (const off of [-5.5, 5.5]) {
-        bushItems.push({
-          x: JC.x + cE * t - sE * off,
-          z: JC.z + sE * t + cE * off,
-          s: 0.5 + rnd() * 0.35,
-        })
+    const eArm = armCurve(E)
+    const eLen = armLength(E)
+    if (eArm) {
+      for (let t = 42; t < eLen - 20; t += 6) {
+        if (t > 68 && t < 110) continue // station gap
+        for (const off of [-5.5, 5.5]) {
+          const p2 = curvePoint(eArm, t, off)
+          bushItems.push({ x: p2.x, z: p2.z, s: 0.5 + rnd() * 0.35 })
+        }
       }
     }
     const bushGeo = new THREE.IcosahedronGeometry(0.9, 0)

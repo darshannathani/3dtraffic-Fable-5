@@ -1,62 +1,40 @@
 import * as THREE from 'three'
+import {
+  JC, DECK_Y, DECK_HALF, WORK_R,
+  spCenterline, deckProfile, armCurve, armPoints, armAngle,
+} from './network.js'
 
 /**
  * Vakil Saheb Bridge road network.
  *
- * - SP Ring Road: gently curved N–S axis. Through traffic rides the
- *   FLYOVER (elevated deck, never stops); local lanes run at grade on
- *   both sides of the piers and meet the signals.
- * - Ambli Rd (east): wide arm with a central BRTS bus corridor.
+ * Geometry now comes from the REAL OpenStreetMap centrelines (see network.js),
+ * not hand-placed control points, so the roads sit exactly where the buildings
+ * do. This module's job is to turn those centrelines into driveable lanes.
+ *
+ * - SP Ring Road: through traffic rides the FLYOVER (elevated, never stops);
+ *   service lanes run at grade on both sides of the piers.
+ * - Ambli Bopal Rd (east): wide arm with a central BRTS bus corridor.
  * - West: one thin lane between two complexes.
  *
- * All routes are arc-length sampled at ~1 m into flat arrays
- * (x,y,z + heading) so the per-frame lookup stays cheap.
- * India = left-hand traffic throughout.
+ * All routes are arc-length sampled at ~1 m into flat arrays (x,y,z + heading)
+ * so the per-frame lookup stays cheap. India = left-hand traffic throughout.
  */
+
+export { JC, DECK_Y, DECK_HALF, spCenterline, deckProfile, armCurve, armAngle }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 
-/** Junction centre point, under the deck. */
-export const JC = new THREE.Vector3(11, 0, 0)
-
-export const DECK_Y = 8.6        // flyover deck height (m)
-export const DECK_HALF = 8.8     // deck half-width
-
-/** SP Ring Road centreline — the curved arc, north end → south end.
- *  The junction sits at the WESTERN apex of the bow (ends swing east). */
-export function spCenterline() {
-  return new THREE.CatmullRomCurve3(
-    [
-      V(56, 0, -250),
-      V(34, 0, -140),
-      V(15, 0, -50),
-      V(11, 0, 0),
-      V(15, 0, 50),
-      V(34, 0, 140),
-      V(56, 0, 250),
-    ],
-    false,
-    'catmullrom',
-    0.5,
-  )
-}
-
-const smooth = t => t * t * (3 - 2 * t)
-const clamp01 = v => Math.max(0, Math.min(1, v))
-
-/** Deck elevation along the centreline (d = metres from north end). */
-export function deckProfile(d, L) {
-  const up = smooth(clamp01((d - 50) / 120))
-  const down = smooth(clamp01((L - 50 - d) / 120))
-  return DECK_Y * Math.min(up, down)
-}
+// Lane offsets, measured off the real OSM carriageways rather than guessed.
+// Sign convention for spLane: + = left of southbound travel (the east side).
+const FLY_IN = 5.2, FLY_OUT = 8.6   // two lanes per elevated carriageway
+const SVC_SB = 14.0, SVC_SB2 = 17.5 // southbound service road sits ~+15.5
+const SVC_NB = -24.0, SVC_NB2 = -27.5 // northbound service road sits ~-25.7
 
 /**
- * A lane along SP Ring Road at a lateral offset (+ = east side when
- * heading south). elevated = follows the deck profile.
- * reverse = northbound.
+ * A lane along SP Ring Road at a lateral offset (+ = east side when heading
+ * south). elevated = follows the deck profile. reverse = northbound.
  */
-export function spLane(offset, elevated, reverse, n = 130) {
+export function spLane(offset, elevated, reverse, n = 160) {
   const c = spCenterline()
   const L = c.getLength()
   const pts = []
@@ -73,19 +51,50 @@ export function spLane(offset, elevated, reverse, n = 130) {
 }
 
 /**
- * Straight arm lane through the junction centre.
- * t measured outward from JC; offset = metres to the LEFT of inbound
- * travel (so exits pass a negative offset).
+ * A lane along one of the four arms, following its real centreline.
+ * `arm` is the arm index (0..3 = N,E,S,W); t is metres outward from JC;
+ * offset is metres to the left of OUTWARD travel.
  */
-export function armLane(angle, offset, tStart, tEnd, step = 12) {
-  const c = Math.cos(angle), s = Math.sin(angle)
-  const left = [-s, c]
+export function armLane(arm, offset, tStart, tEnd, step = 8) {
+  const curve = armCurve(arm)
+  if (!curve) return []
+  const L = curve.getLength()
+  const a = Math.max(0, Math.min(L, tStart))
+  const b = Math.max(0, Math.min(L, tEnd))
+  const dir = a > b ? -Math.abs(step) : Math.abs(step)
   const pts = []
-  const dir = tStart > tEnd ? -Math.abs(step) : Math.abs(step)
-  for (let t = tStart; dir > 0 ? t <= tEnd : t >= tEnd; t += dir) {
-    pts.push(V(JC.x + c * t + left[0] * offset, 0, JC.z + s * t + left[1] * offset))
+  for (let t = a; dir > 0 ? t <= b : t >= b; t += dir) {
+    const u = Math.max(0, Math.min(1, t / L))
+    const p = curve.getPointAt(u)
+    const tan = curve.getTangentAt(u)
+    const left = V(-tan.z, 0, tan.x) // left of outward travel
+    pts.push(V(p.x + left.x * offset, 0, p.z + left.z * offset))
   }
   return pts
+}
+
+/** How far an arm actually reaches (the west lane is a short stub). */
+export function armLength(arm) {
+  const c = armCurve(arm)
+  return c ? c.getLength() : 0
+}
+
+/**
+ * Point at `t` metres along a curve, `off` metres to the side. Uses the same
+ * left-of-travel convention as Roads.jsx's `walk()`, so street furniture and
+ * trees line up with the kerbs that are actually drawn. Build the curve once
+ * and pass it in — `getLength()` is not cheap.
+ */
+export function curvePoint(curve, t, off = 0) {
+  const L = curve.getLength()
+  const u = Math.max(0, Math.min(1, t / L))
+  const p = curve.getPointAt(u)
+  const tan = curve.getTangentAt(u)
+  return {
+    x: p.x + tan.z * off,
+    z: p.z - tan.x * off,
+    ry: Math.atan2(tan.x, tan.z),
+  }
 }
 
 const distJC = p => Math.hypot(p.x - JC.x, p.z - JC.z)
@@ -110,9 +119,20 @@ function afterJunction(pts, r) {
   return pts.slice(best).filter(p => distJC(p) > r)
 }
 
-/** Sample a point list into a flat, 1 m-spaced track. */
+/**
+ * Sample a point list into a flat, 1 m-spaced track.
+ *
+ * The 1 m spacing is load-bearing: traffic.js keeps each vehicle's position in
+ * METRES and uses floor(s) directly as an index into `xyz`. Changing `n` here
+ * silently changes vehicle speed. Likewise `sJC` is an INDEX, not metres.
+ */
 function finalize(pts, { entryArm, atGrade, weight, types = null }) {
   const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.12)
+  // The default 200-division arc-length table is far too coarse for a 700 m
+  // route: getSpacedPoints would then bunch and stretch samples (gaps of 2.7 m
+  // where 1 m is promised), which reads downstream as vehicles changing speed.
+  curve.arcLengthDivisions = 4000
+  curve.updateArcLengths()
   const len = curve.getLength()
   const n = Math.max(16, Math.ceil(len))
   const spaced = curve.getSpacedPoints(n)
@@ -128,72 +148,72 @@ function finalize(pts, { entryArm, atGrade, weight, types = null }) {
     heading[k] = Math.atan2(a.x - b.x, a.z - b.z)
   }
 
-  // stop line (at-grade only): first sample entering the junction box
-  let sStop = -1
   let sJC = 0
   let bd = Infinity
   for (let k = 0; k <= n; k++) {
     const d = Math.hypot(xyz[k * 3] - JC.x, xyz[k * 3 + 2] - JC.z)
     if (d < bd) { bd = d; sJC = k }
-    if (atGrade && sStop < 0 && d < 27.5) sStop = k
   }
 
-  return { xyz, heading, len, n, sStop, sJC, atGrade, entryArm, weight, types }
+  return { xyz, heading, len, n, sJC, atGrade, entryArm, weight, types }
 }
 
 // arm indices
 const N = 0, E = 1, S = 2, W = 3
 
-export function buildRoutes(J) {
-  const thE = J.arms[E].angle
-  const thW = J.arms[W].angle
+export function buildRoutes() {
   const routes = []
-  const add = (pts, opts) => routes.push(finalize(pts, opts))
+  const add = (pts, opts) => {
+    if (pts.length >= 4) routes.push(finalize(pts, opts))
+  }
 
-  // ── base SP at-grade lanes ──
-  const sb1 = spLane(14.5, false, false) // southbound service, lane 1
-  const sb2 = spLane(17.5, false, false)
-  const nb1 = spLane(-14.5, false, true) // northbound service
-  const nb2 = spLane(-17.5, false, true)
+  const eLen = armLength(E)
+  const wLen = armLength(W)
+
+  // ── base SP at-grade service lanes ──
+  const sb1 = spLane(SVC_SB, false, false)
+  const sb2 = spLane(SVC_SB2, false, false)
+  const nb1 = spLane(SVC_NB, false, true)
+  const nb2 = spLane(SVC_NB2, false, true)
 
   // ── flyover: through traffic, never signalled ──
-  add(spLane(3.2, true, false), { entryArm: N, atGrade: false, weight: 11, types: [0, 1, 2] })
-  add(spLane(6.2, true, false), { entryArm: N, atGrade: false, weight: 9, types: [0, 1, 2] })
-  add(spLane(-3.2, true, true), { entryArm: S, atGrade: false, weight: 11, types: [0, 1, 2] })
-  add(spLane(-6.2, true, true), { entryArm: S, atGrade: false, weight: 9, types: [0, 1, 2] })
+  add(spLane(FLY_IN, true, false), { entryArm: N, atGrade: false, weight: 11, types: [0, 1, 2] })
+  add(spLane(FLY_OUT, true, false), { entryArm: N, atGrade: false, weight: 9, types: [0, 1, 2] })
+  add(spLane(-FLY_IN, true, true), { entryArm: S, atGrade: false, weight: 11, types: [0, 1, 2] })
+  add(spLane(-FLY_OUT, true, true), { entryArm: S, atGrade: false, weight: 9, types: [0, 1, 2] })
 
-  // ── SP at-grade through (service lanes, signalled) ──
+  // ── SP at-grade through (service lanes) ──
   add(sb1, { entryArm: N, atGrade: true, weight: 5 })
   add(nb1, { entryArm: S, atGrade: true, weight: 5 })
 
   // ── turns between SP (at grade) and Ambli Rd ──
-  add([...untilNear(sb1, 26), ...armLane(thE, -8, 24, 245)],
+  add([...untilNear(sb1, 30), ...armLane(E, -6, 26, eLen)],
     { entryArm: N, atGrade: true, weight: 6 })
-  add([...untilNear(nb1, 26), ...armLane(thE, -10.5, 24, 245)],
+  add([...untilNear(nb1, 30), ...armLane(E, -9.5, 26, eLen)],
     { entryArm: S, atGrade: true, weight: 6 })
-  add([...armLane(thE, 8, 245, 24), ...afterJunction(nb1, 24)],
+  add([...armLane(E, 6, eLen, 26), ...afterJunction(nb1, 26)],
     { entryArm: E, atGrade: true, weight: 6 })
-  add([...armLane(thE, 10.5, 245, 24), ...afterJunction(sb1, 24)],
+  add([...armLane(E, 9.5, eLen, 26), ...afterJunction(sb1, 26)],
     { entryArm: E, atGrade: true, weight: 6 })
 
   // ── BRTS bus corridor (median lanes on Ambli, buses only) ──
-  add([...armLane(thE, 3, 245, 26), ...afterJunction(nb2, 24)],
+  add([...armLane(E, 2.4, eLen, 28), ...afterJunction(nb2, 26)],
     { entryArm: E, atGrade: true, weight: 6, types: [3] })
-  add([...armLane(thE, 3, 245, 26), ...afterJunction(sb2, 24)],
+  add([...armLane(E, 2.4, eLen, 28), ...afterJunction(sb2, 26)],
     { entryArm: E, atGrade: true, weight: 5, types: [3] })
-  add([...untilNear(sb2, 28), ...armLane(thE, -3, 26, 245)],
+  add([...untilNear(sb2, 32), ...armLane(E, -2.4, 28, eLen)],
     { entryArm: N, atGrade: true, weight: 5, types: [3] })
-  add([...untilNear(nb2, 28), ...armLane(thE, -3, 26, 245)],
+  add([...untilNear(nb2, 32), ...armLane(E, -2.4, 28, eLen)],
     { entryArm: S, atGrade: true, weight: 5, types: [3] })
 
   // ── the thin west lane: a bare trickle of two-wheelers/autos ──
-  add([...armLane(thE, 8, 245, 24), ...armLane(thW, -1.7, 22, 230)],
+  add([...armLane(E, 6, eLen, 26), ...armLane(W, -1.7, 22, wLen)],
     { entryArm: E, atGrade: true, weight: 0.3, types: [1, 2] })
-  add([...armLane(thW, 1.7, 230, 22), ...armLane(thE, -8, 24, 245)],
+  add([...armLane(W, 1.7, wLen, 22), ...armLane(E, -6, 26, eLen)],
     { entryArm: W, atGrade: true, weight: 0.3, types: [1, 2] })
-  add([...untilNear(sb2, 26), ...armLane(thW, -1.7, 22, 230)],
+  add([...untilNear(sb2, 30), ...armLane(W, -1.7, 22, wLen)],
     { entryArm: N, atGrade: true, weight: 0.15, types: [1, 2] })
-  add([...armLane(thW, 1.7, 230, 22), ...afterJunction(nb2, 24)],
+  add([...armLane(W, 1.7, wLen, 22), ...afterJunction(nb2, 26)],
     { entryArm: W, atGrade: true, weight: 0.15, types: [1, 2] })
 
   return routes

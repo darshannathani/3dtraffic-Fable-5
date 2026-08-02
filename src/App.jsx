@@ -10,6 +10,7 @@ import { useTomTomFlow } from './hooks/useTomTomFlow.js'
 import { useEnvironment } from './hooks/useEnvironment.js'
 
 import Lighting from './components/Lighting.jsx'
+import SkyClouds from './components/SkyClouds.jsx'
 import Roads from './components/Roads.jsx'
 import Buildings from './components/Buildings.jsx'
 import Nature from './components/Nature.jsx'
@@ -20,6 +21,7 @@ import CongestionOverlay from './components/CongestionOverlay.jsx'
 import Effects from './components/Effects.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import HUD from './components/HUD.jsx'
+import Keybindings from './components/Keybindings.jsx'
 
 /** Sample the (non-React) sim's live stats into React ~5×/s for the HUD. */
 function useSimStats(sim) {
@@ -64,12 +66,29 @@ export default function App() {
   }, [flow.factor, flow.arms, sim])
   useEffect(() => { sim.setDensity(0.42) }, [sim])
 
+  // press "F" to toggle fullscreen
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'f' && e.key !== 'F') return
+      const t = e.target
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      e.preventDefault()
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.()
+      } else {
+        document.documentElement.requestFullscreen?.()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
     <div className="app">
       <Canvas
         shadows={{ type: THREE.PCFSoftShadowMap }}
         dpr={dpr}
-        camera={{ position: [142, 90, -50], fov: 42, near: 0.5, far: 1600 }}
+        camera={{ position: [-168, 124, 152], fov: 42, near: 0.5, far: 1600 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -84,6 +103,7 @@ export default function App() {
         />
         <Suspense fallback={null}>
           <Lighting env={env} />
+          <SkyClouds env={env} />
           <Nature env={env} />
           <Roads env={env} />
           <Buildings env={env} />
@@ -111,6 +131,8 @@ export default function App() {
         wx={wx}
         setWx={setWx}
       />
+
+      <Keybindings />
     </div>
   )
 }

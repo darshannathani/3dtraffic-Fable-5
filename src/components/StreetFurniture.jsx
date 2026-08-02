@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { JUNCTION } from '../config.js'
-import { spCenterline, deckProfile, JC } from '../sim/routes.js'
+import {
+  spCenterline, deckProfile, armCurve, armLength, curvePoint, JC,
+} from '../sim/routes.js'
+import { pointClear } from '../sim/buildings.js'
 
 // A flat, warm light pool for the road under a lamp: bright at the centre,
 // fading to nothing at the rim (additive), so streetlights actually throw
@@ -19,46 +21,46 @@ function poolGeometry(r, seg = 20) {
 
 /** Streetlights (incl. on the flyover) + small street furniture.
  *  The real junction is unsignalised, so no traffic lights here. */
-export default function StreetFurniture({ env }) {
-  const { armLength: L, arms } = JUNCTION
-  const thE = arms[1].angle
-  const thW = arms[3].angle
+const E = 1, W = 3
 
+export default function StreetFurniture({ env }) {
   // ── streetlight positions: {x, y, z} (y = base height) ──
   const lamps = useMemo(() => {
     const list = []
     const curve = spCenterline()
     const CL = curve.getLength()
 
-    // along SP service roads (both sides)
+    // flanking the SP service roads, just off the kerb on each side
     for (let d = 20; d < CL - 10; d += 30) {
-      const t = d / CL
-      const p = curve.getPointAt(t)
-      const tan = curve.getTangentAt(t)
-      const left = [tan.z, -tan.x]
-      for (const off of [-22, 22]) {
-        list.push({ x: p.x + left[0] * off, y: 0, z: p.z + left[1] * off })
+      for (const off of [-32, 21.5]) {
+        const p = curvePoint(curve, d, off)
+        if (pointClear(p.x, p.z, 1.5)) list.push({ x: p.x, y: 0, z: p.z })
       }
     }
     // on the flyover median — the glowing spine of the bridge at night
     for (let d = 40; d < CL - 30; d += 26) {
-      const t = d / CL
-      const p = curve.getPointAt(t)
+      const p = curvePoint(curve, d, 0)
       list.push({ x: p.x, y: deckProfile(d, CL), z: p.z, deck: true })
     }
-    // along Ambli Rd pavements
-    const cE = Math.cos(thE), sE = Math.sin(thE)
-    for (let t = 34; t < L - 6; t += 28) {
-      for (const off of [-13.5, 13.5]) {
-        list.push({
-          x: JC.x + cE * t - sE * off, y: 0, z: JC.z + sE * t + cE * off,
-        })
+    // along the Ambli Rd pavements
+    const eArm = armCurve(E)
+    const eLen = armLength(E)
+    if (eArm) {
+      for (let t = 34; t < eLen - 6; t += 28) {
+        for (const off of [-13.5, 13.5]) {
+          const p = curvePoint(eArm, t, off)
+          if (pointClear(p.x, p.z, 1.5)) list.push({ x: p.x, y: 0, z: p.z })
+        }
       }
     }
     // a few down the thin west lane
-    const cW = Math.cos(thW), sW = Math.sin(thW)
-    for (let t = 40; t < L - 30; t += 45) {
-      list.push({ x: JC.x + cW * t - sW * 3.4, y: 0, z: JC.z + sW * t + cW * 3.4 })
+    const wArm = armCurve(W)
+    const wLen = armLength(W)
+    if (wArm) {
+      for (let t = 30; t < wLen - 5; t += 30) {
+        const p = curvePoint(wArm, t, 4.4)
+        if (pointClear(p.x, p.z, 1.2)) list.push({ x: p.x, y: 0, z: p.z })
+      }
     }
     return list
   }, [])
@@ -123,7 +125,7 @@ export default function StreetFurniture({ env }) {
       <primitive object={pools} />
 
       {/* paan kiosk + bench huddled against a pier (photo detail) */}
-      <group position={[JC.x - 6, 0, JC.z + 16]} rotation-y={0.4}>
+      <group position={[JC.x - 34, 0, JC.z + 20]} rotation-y={0.4}>
         <mesh position-y={1.1} castShadow>
           <boxGeometry args={[2.2, 2.2, 1.6]} />
           <meshLambertMaterial color="#c9a227" />

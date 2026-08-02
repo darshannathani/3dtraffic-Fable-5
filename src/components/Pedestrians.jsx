@@ -2,8 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { JUNCTION } from '../config.js'
-import { JC } from '../sim/routes.js'
+import { armCurve, armLength, curvePoint } from '../sim/routes.js'
 
 function mulberry32(seed) {
   return function () {
@@ -31,21 +30,28 @@ export default function Pedestrians() {
     const geo = mergeGeometries([body, head])
     const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' })
 
-    const { armLength: L, arms } = JUNCTION
-    const thE = arms[1].angle, thW = arms[3].angle
-    const cE = Math.cos(thE), sE = Math.sin(thE)
-    const cW = Math.cos(thW), sW = Math.sin(thW)
-    const ptE = (t, off) => [JC.x + cE * t - sE * off, JC.z + sE * t + cE * off]
-    const ptW = (t, off) => [JC.x + cW * t - sW * off, JC.z + sW * t + cW * off]
+    // walk lines follow the real kerbs; offsets match the pavements drawn in
+    // Roads.jsx, and the crossing sits on the zebra it paints at t = 26.
+    const eArm = armCurve(1)
+    const wArm = armCurve(3)
+    const eLen = armLength(1)
+    const wLen = armLength(3)
+    const pE = (t, off) => { const p = curvePoint(eArm, t, off); return [p.x, p.z] }
+    const pW = (t, off) => { const p = curvePoint(wArm, t, off); return [p.x, p.z] }
 
-    const segs = [
-      [ptE(30, 14), ptE(L - 16, 14)],    // Ambli pavement, south side
-      [ptE(30, -14), ptE(L - 16, -14)],  // Ambli pavement, north side
-      [ptW(24, 3.4), ptW(L - 50, 3.4)],  // west lane, one side
-      [ptW(24, -3.4), ptW(L - 50, -3.4)],
-      [ptE(26, -11), ptE(26, 11)],       // crossing the Ambli zebra
-    ]
-    const perSeg = [16, 16, 5, 5, 9]
+    const segs = []
+    const perSeg = []
+    if (eArm) {
+      segs.push([pE(30, 14.4), pE(eLen - 16, 14.4)])
+      segs.push([pE(30, -14.4), pE(eLen - 16, -14.4)])
+      segs.push([pE(26, -11), pE(26, 11)]) // crossing the Ambli zebra
+      perSeg.push(16, 16, 9)
+    }
+    if (wArm) {
+      segs.push([pW(20, 4.2), pW(Math.max(24, wLen - 6), 4.2)])
+      segs.push([pW(20, -4.2), pW(Math.max(24, wLen - 6), -4.2)])
+      perSeg.push(5, 5)
+    }
 
     const rnd = mulberry32(2024)
     const peds = []

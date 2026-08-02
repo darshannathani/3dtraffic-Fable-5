@@ -13,20 +13,25 @@ export const JUNCTION = {
   name: 'Vakil Bridge',
   nameLocal: 'વકીલ સાહેબ બ્રિજ',
   subtitle: 'SP Ring Road · Ambli · Ahmedabad',
-  lat: 23.025690,
-  lon: 72.476572,
 
-  armLength: 240, // how far each arm extends (m)
+  // The true junction centre: the point under the deck where the Vakil Saheb
+  // Flyover crosses Ambli Bopal Road, resolved from OpenStreetMap by
+  // scripts/fetch-osm.mjs. The whole scene is projected about this point, so
+  // JC is (0, 0, 0). Do not hand-edit — re-run the script instead.
+  lat: 23.0257512,
+  lon: 72.4766742,
 
-  // Arms: N/S are the curved SP Ring Road (angle ≈ end direction);
-  // E is Ambli Rd (wide, BRTS median); W is the thin complex lane.
-  // NOTE: the real junction is UNSIGNALISED — open from all sides,
-  // traffic filters through under the bridge.
+  // Arm ORDER is load-bearing: 0..3 = N, E, S, W by true compass, because
+  // useTomTomFlow samples fixed bearings [0, 90, 180, 270] and the sim indexes
+  // armFlow/queues by the same number. Geometry (angles, lengths) now comes
+  // from the real OSM centrelines in sim/network.js — only the labels live here.
+  // NOTE: the real junction is UNSIGNALISED — traffic filters through under
+  // the bridge from all sides.
   arms: [
-    { angle: -Math.PI / 2 + 0.02, name: 'SP Ring Rd (N)' },
-    { angle: 0.05, name: 'Ambli Rd' },
-    { angle: Math.PI / 2 - 0.02, name: 'SP Ring Rd (S)' },
-    { angle: Math.PI + 0.02, name: 'Dev Kutir Ln' },
+    { name: 'SP Ring Rd (N)' },
+    { name: 'Ambli Rd' },
+    { name: 'SP Ring Rd (S)' },
+    { name: 'Dev Kutir Ln' },
   ],
 }
 

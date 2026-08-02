@@ -38,10 +38,13 @@ export default function HUD({
   // Wallpaper mode — hide all UI chrome so the live 3D scene fills the screen.
   const [chrome, setChrome] = useState(true)
 
-  // Press "H" (or Escape while hidden) to toggle the interface.
+  // Press "W" to toggle wallpaper view (Escape restores the interface).
   useEffect(() => {
+    const isTyping = (t) =>
+      t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
     const onKey = (e) => {
-      if (e.key === 'h' || e.key === 'H') setChrome(c => !c)
+      if (isTyping(e.target)) return
+      if (e.key === 'w' || e.key === 'W') setChrome(c => !c)
       else if (e.key === 'Escape') setChrome(true)
     }
     window.addEventListener('keydown', onKey)
@@ -50,16 +53,6 @@ export default function HUD({
 
   return (
     <div className={`hud ${chrome ? '' : 'hud--wallpaper'}`}>
-      <button
-        className="hud-toggle"
-        onClick={() => setChrome(c => !c)}
-        aria-pressed={!chrome}
-        title={chrome ? 'Hide interface (H)' : 'Show interface (H)'}
-      >
-        <span className="hud-toggle-glyph">{chrome ? '⤢' : '⤡'}</span>
-        <span className="hud-toggle-label">{chrome ? 'Wallpaper' : 'Show UI'}</span>
-      </button>
-
       <header className="hud-title">
         <div className="hud-local">{JUNCTION.nameLocal}</div>
         <h1>{JUNCTION.name}</h1>
@@ -146,10 +139,6 @@ export default function HUD({
           </button>
         </div>
       </section>
-
-      <footer className="hud-foot">
-        drag to orbit · scroll to zoom · updates live
-      </footer>
 
       <div className="hud-credit">vibe coded by Darshan Nathani</div>
     </div>

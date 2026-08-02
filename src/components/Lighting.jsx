@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Sky, Stars } from '@react-three/drei'
+import { Stars } from '@react-three/drei'
+import GradientSky from './GradientSky.jsx'
 
 /**
  * Live environment rig. The sun sits where it actually is over the
@@ -106,14 +107,7 @@ export default function Lighting({ env }) {
     <>
       <fogExp2 attach="fog" args={[env.fogColor, env.fogDensity]} />
 
-      <Sky
-        distance={4000}
-        sunPosition={sunPos.toArray()}
-        turbidity={env.turbidity}
-        rayleigh={env.night ? 0.4 : 2.6}
-        mieCoefficient={0.02}
-        mieDirectionalG={0.85}
-      />
+      <GradientSky env={env} />
       {env.night && (
         <Stars radius={900} depth={80} count={3200} factor={5} fade speed={0.4} />
       )}
@@ -142,14 +136,15 @@ export default function Lighting({ env }) {
 
       <hemisphereLight
         args={[
-          env.night ? '#4a5a82' : '#b8cbe0',
-          env.night ? '#2e2a24' : '#8a6a48',
+          // brighter blue sky fill; neutral (not brown) ground bounce
+          env.night ? '#4a5a82' : '#cfe0f2',
+          env.night ? '#2e2a24' : '#b3ab9c',
           env.hemiIntensity,
         ]}
       />
       <ambientLight
         intensity={env.ambient}
-        color={env.night ? '#33405e' : '#ffd9b0'}
+        color={env.night ? '#33405e' : '#e4edf6'}
       />
 
       {/* lightning flash — cold, top-down, only lit during a strike */}

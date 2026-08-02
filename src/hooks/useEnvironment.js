@@ -78,8 +78,10 @@ function deriveLook(elev, cloud, rain) {
 
   // overcast is bright diffuse light, not gloom — dim the sun less and let
   // the sky fill lift so a cloudy monsoon day still reads luminous
-  const sunIntensity = 3.6 * dayness * (1 - 0.5 * cloud) * (1 - 0.42 * rain)
-  const sunColor = lerpHex('#fff3e0', '#ff9d4d', warm)
+  const sunIntensity = 3.7 * dayness * (1 - 0.5 * cloud) * (1 - 0.42 * rain)
+  // clean daylight that only warms to a soft gold near the horizon — no
+  // heavy orange cast across the whole day
+  const sunColor = lerpHex('#fff7ee', '#ffb877', warm * 0.8)
 
   let fogColor, fogDensity
   if (night) {
@@ -87,22 +89,36 @@ function deriveLook(elev, cloud, rain) {
     fogColor = rain ? '#141b26' : '#26314c'
     fogDensity = 0.0024 + rain * 0.0016
   } else if (rain > 0.2) {
-    fogColor = '#8994a0'
-    fogDensity = 0.0044 + rain * 0.0018
+    fogColor = '#9aa6b2'
+    fogDensity = 0.0042 + rain * 0.0018
   } else if (cloud > 0.7) {
-    fogColor = '#c3ccd2'
-    fogDensity = 0.0034
+    // bright overcast — cool silver haze, not a brown murk
+    fogColor = '#c4d2dc'
+    fogDensity = 0.0028
   } else if (dusk) {
     fogColor = '#e6b184'
-    fogDensity = 0.0026
+    fogDensity = 0.0024
   } else {
-    fogColor = '#e4cea6'
-    fogDensity = 0.0021
+    // clear day: the fog haze at the horizon matches the sky gradient's base,
+    // so distance melts seamlessly into a clean cornflower-blue sky
+    fogColor = '#a6ccee'
+    fogDensity = 0.0014
   }
+
+  // sky gradient: zenith (skyTop) → horizon (skyHorizon == fogColor) so the
+  // dome and the atmospheric haze read as one continuous sky
+  let skyTop
+  if (night) skyTop = '#0b1327'
+  else if (rain > 0.2) skyTop = '#8b95a1'
+  else if (cloud > 0.7) skyTop = '#93a4b3'
+  else if (dusk) skyTop = '#9c6f86'
+  else skyTop = '#3f83d6'
 
   return {
     night,
     dusk,
+    skyTop,
+    skyHorizon: fogColor,
     // lights come on for genuine darkness (low sun), heavy rain, or a truly
     // dark storm sky — NOT merely because it's cloudy in the daytime
     lightsOn: elev < 6 || rain > 0.6 || (cloud > 0.9 && elev < 16),
@@ -110,10 +126,11 @@ function deriveLook(elev, cloud, rain) {
     sunColor,
     fogColor,
     fogDensity,
-    hemiIntensity: night ? 0.42 : 0.34 + 0.4 * dayness,
-    ambient: night ? 0.28 : 0.12 + 0.16 * cloud * dayness,
-    exposure: night ? 1.18 : 1.08,
-    turbidity: 6 + cloud * 12 + rain * 4,
+    hemiIntensity: night ? 0.42 : 0.4 + 0.45 * dayness,
+    ambient: night ? 0.28 : 0.16 + 0.16 * cloud * dayness,
+    exposure: night ? 1.18 : 1.02,
+    // low turbidity = a cleaner, bluer sky; clouds/rain haze it back up
+    turbidity: 1.6 + cloud * 10 + rain * 4,
     bloom: night ? 0.95 : rain > 0.2 ? 0.7 : 0.55,
     windowGlow: night ? 1.2 : dusk ? 0.5 : 0.06,
   }

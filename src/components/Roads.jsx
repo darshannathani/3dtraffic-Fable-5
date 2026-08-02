@@ -1,13 +1,32 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { JUNCTION } from '../config.js'
-import { spCenterline, deckProfile, JC, DECK_HALF } from '../sim/routes.js'
+import {
+  spCenterline, deckProfile, armCurve, armLength, JC, DECK_HALF,
+} from '../sim/routes.js'
 
 const ASPHALT = '#2b2b30'
 const ASPHALT_OLD = '#35353b'
 const CONCRETE = '#d3ccba'   // the pale deck concrete from the photos
 const MARK_WHITE = '#e9e4d5'
 const MARK_YELLOW = '#d8b13c'
+
+// arm indices
+const E = 1, W = 3
+
+// Real lateral offsets of the at-grade service roads, measured off the OSM
+// carriageways. They are NOT symmetric about the flyover.
+const SVC_SB = 15.5   // southbound service road (east side)
+const SVC_NB = -25.7  // northbound service road (west side)
+const SVC_HALF = 5.5
+
+// Ambli Rd cross-section (photo-derived proportions, now centred on the real curve)
+const AMBLI_HALF = 12.5
+const BRTS_HALF = 3.5
+const KERB_OFF = 5.5
+const LANE_OFF = 9.25
+const EDGE_OFF = 12.1
+const PAVE_OFF = 14.4
+const WEST_HALF = 3.5
 
 /** Build one InstancedMesh from a list of {p, ry, rx, s*} transforms. */
 function instanced(geo, mat, items, colors = null) {
@@ -32,26 +51,68 @@ function instanced(geo, mat, items, colors = null) {
   return mesh
 }
 
-/** Sample the SP centreline into {p, ry, rx} every `step` metres. */
-function sampleSP(step, elevated) {
-  const curve = spCenterline()
+/**
+ * Walk any centreline every `step` metres.
+ * `left` is the left of southbound/outward travel — the same convention
+ * `spLane()` uses, so offsets measured against the OSM carriageways transfer
+ * across unchanged.
+ */
+function walk(curve, step, { from = 0, to = null, elevated = false } = {}) {
   const L = curve.getLength()
+  const end = to == null ? L : Math.min(to, L)
   const out = []
-  for (let d = step / 2; d < L; d += step) {
-    const t = d / L
-    const p = curve.getPointAt(t)
-    const tan = curve.getTangentAt(t)
+  for (let d = from; d <= end; d += step) {
+    const u = Math.max(0, Math.min(1, d / L))
+    const p = curve.getPointAt(u)
+    const tan = curve.getTangentAt(u)
     const ry = Math.atan2(tan.x, tan.z)
-    let rx = 0
-    let y = 0
+    let y = 0, rx = 0
     if (elevated) {
       y = deckProfile(d, L)
       const dy = deckProfile(Math.min(d + step, L), L) - deckProfile(Math.max(d - step, 0), L)
       rx = -Math.atan2(dy, 2 * step)
     }
-    out.push({ p: new THREE.Vector3(p.x, y, p.z), ry, rx })
+    out.push({
+      p: new THREE.Vector3(p.x, y, p.z),
+      left: new THREE.Vector3(tan.z, 0, -tan.x),
+      ry, rx, s: d,
+    })
   }
   return out
+}
+
+/**
+ * A flat road surface swept along a curve. A triangle strip rather than a row
+ * of boxes, so a curving road has no seams or z-fighting between segments.
+ */
+function ribbon(curve, { halfWidth, offset = 0, y = 0.02, step = 4, from = 0, to = null }) {
+  const samples = walk(curve, step, { from, to })
+  const pos = []
+  const idx = []
+  samples.forEach((s, i) => {
+    const cx = s.p.x + s.left.x * offset
+    const cz = s.p.z + s.left.z * offset
+    pos.push(cx + s.left.x * halfWidth, y, cz + s.left.z * halfWidth)
+    pos.push(cx - s.left.x * halfWidth, y, cz - s.left.z * halfWidth)
+    if (i > 0) {
+      const a = (i - 1) * 2, b = a + 1, c = i * 2, d = c + 1
+      idx.push(a, c, b, b, c, d)
+    }
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+
+/** Evenly spaced markings (dashes, kerbs, lines) along a curve at an offset. */
+function alongCurve(curve, offset, step, { from = 0, to = null, y = 0.06 } = {}) {
+  return walk(curve, step, { from, to }).map(s => ({
+    p: new THREE.Vector3(s.p.x + s.left.x * offset, y, s.p.z + s.left.z * offset),
+    ry: s.ry,
+    s: s.s,
+  }))
 }
 
 // wet-road look: asphalt darkens and picks up a sharp sun sheen in the rain.
@@ -67,17 +128,20 @@ function wetParams(wet) {
 }
 
 export default function Roads({ env }) {
-  const { armLength: L, arms } = JUNCTION
-  const thE = arms[1].angle
-  const thW = arms[3].angle
   const wet = env?.wetness ?? 0
   const wp = wetParams(wet)
 
   const { list, asphaltMats } = useMemo(() => {
     const list = []
     const asphaltMats = []   // mutated by the wet-road effect below
-    const deckSamples = sampleSP(7, true)
-    const gradeSamples = sampleSP(9, false)
+
+    const sp = spCenterline()
+    const eArm = armCurve(E)
+    const wArm = armCurve(W)
+    const eLen = armLength(E)
+    const wLen = armLength(W)
+
+    const deckSamples = walk(sp, 7, { elevated: true })
 
     // ── FLYOVER DECK: segmental concrete boxes following the arc ──
     const deckMat = new THREE.MeshLambertMaterial({ color: CONCRETE })
@@ -113,7 +177,7 @@ export default function Roads({ env }) {
     // ── PIERS: hammerheads under the elevated portion ──
     const pierItems = []
     const capItems = []
-    for (const s of sampleSP(24, true)) {
+    for (const s of walk(sp, 24, { elevated: true })) {
       if (s.p.y < 4) continue
       const h = s.p.y - 1.7
       pierItems.push({ p: new THREE.Vector3(s.p.x, 0, s.p.z), ry: s.ry, sy: h })
@@ -141,30 +205,140 @@ export default function Roads({ env }) {
     // ── SP RING RD at-grade service roads (both sides of the piers) ──
     const svcMat = new THREE.MeshPhongMaterial({ color: ASPHALT, shininess: 4, specular: new THREE.Color('#050505') })
     asphaltMats.push(svcMat)
-    for (const side of [-1, 1]) {
-      const g = new THREE.BoxGeometry(11, 0.08, 9.6)
-      g.translate(side * 16, 0, 0)
-      const mesh = instanced(g, svcMat, gradeSamples)
+    for (const off of [SVC_SB, SVC_NB]) {
+      const mesh = new THREE.Mesh(ribbon(sp, { halfWidth: SVC_HALF, offset: off, y: 0.02 }), svcMat)
       mesh.receiveShadow = true
       list.push(mesh)
     }
 
-    // lane dashes on the service roads
+    // lane dashes down the middle of each service road
     const dashItems = []
-    for (const s of sampleSP(8, false)) {
-      const dJC = Math.hypot(s.p.x - JC.x, s.p.z - JC.z)
-      if (dJC < 26) continue
-      for (const off of [-16, 16]) {
-        const left = new THREE.Vector3(Math.cos(s.ry), 0, -Math.sin(s.ry))
-        dashItems.push({
-          p: new THREE.Vector3(s.p.x + left.x * off, 0.06, s.p.z + left.z * off),
-          ry: s.ry, sz: 2.4,
-        })
+    for (const off of [SVC_SB, SVC_NB]) {
+      for (const it of alongCurve(sp, off, 8)) {
+        if (Math.hypot(it.p.x - JC.x, it.p.z - JC.z) < 30) continue
+        dashItems.push({ ...it, sz: 2.4 })
       }
     }
     const dashGeo = new THREE.BoxGeometry(0.18, 0.02, 1)
     const dashMat = new THREE.MeshLambertMaterial({ color: MARK_WHITE })
     list.push(instanced(dashGeo, dashMat, dashItems))
+
+    // ── AMBLI RD (east arm), swept along its real centreline ──
+    const ambliMat = new THREE.MeshPhongMaterial({ color: ASPHALT, shininess: 4, specular: new THREE.Color('#050505') })
+    asphaltMats.push(ambliMat)
+    const ambliMesh = new THREE.Mesh(
+      ribbon(eArm, { halfWidth: AMBLI_HALF, y: 0.02, from: 0, to: eLen }), ambliMat,
+    )
+    ambliMesh.receiveShadow = true
+    list.push(ambliMesh)
+
+    // BRTS running surface: paler concrete in the median
+    list.push(new THREE.Mesh(
+      ribbon(eArm, { halfWidth: BRTS_HALF, y: 0.035, from: 26, to: eLen }),
+      new THREE.MeshLambertMaterial({ color: '#47474d' }),
+    ))
+
+    // median kerbs separating BRTS from the general lanes
+    const kerbGeo = new THREE.BoxGeometry(0.5, 0.36, 4.2)
+    kerbGeo.translate(0, 0.18, 0)
+    const kerbMat = new THREE.MeshLambertMaterial({ color: '#9a9184' })
+    const kerbItems = []
+    for (const off of [-KERB_OFF, KERB_OFF]) {
+      kerbItems.push(...alongCurve(eArm, off, 4.2, { from: 26, to: eLen, y: 0 }))
+    }
+    list.push(instanced(kerbGeo, kerbMat, kerbItems))
+
+    // lane dashes + solid edge lines on Ambli
+    const ambliMarks = []
+    for (const off of [-LANE_OFF, LANE_OFF]) {
+      ambliMarks.push(...alongCurve(eArm, off, 8, { from: 34, to: eLen }).map(it => ({ ...it, sz: 2.4 })))
+    }
+    list.push(instanced(dashGeo, dashMat, ambliMarks))
+
+    const edgeItems = []
+    for (const off of [-EDGE_OFF, EDGE_OFF]) {
+      edgeItems.push(...alongCurve(eArm, off, 4, { from: 24, to: eLen }).map(it => ({ ...it, sz: 4.1 })))
+    }
+    list.push(instanced(
+      new THREE.BoxGeometry(0.16, 0.02, 1), dashMat, edgeItems,
+    ))
+
+    // pavements either side
+    const paveGeo = new THREE.BoxGeometry(3.6, 0.24, 6.2)
+    paveGeo.translate(0, 0.12, 0)
+    const paveMat = new THREE.MeshLambertMaterial({ color: '#9a8f80' })
+    const paveItems = []
+    for (const off of [-PAVE_OFF, PAVE_OFF]) {
+      paveItems.push(...alongCurve(eArm, off, 6, { from: 22, to: eLen, y: 0 }))
+    }
+    const paveMesh = instanced(paveGeo, paveMat, paveItems)
+    paveMesh.receiveShadow = true
+    list.push(paveMesh)
+
+    // ── THE THIN WEST LANE between the complexes ──
+    if (wArm) {
+      const westMesh = new THREE.Mesh(
+        ribbon(wArm, { halfWidth: WEST_HALF, y: 0.02, from: 0, to: wLen }),
+        new THREE.MeshLambertMaterial({ color: ASPHALT_OLD }),
+      )
+      westMesh.receiveShadow = true
+      list.push(westMesh)
+      list.push(instanced(
+        new THREE.BoxGeometry(0.15, 0.02, 3.1),
+        new THREE.MeshLambertMaterial({ color: MARK_YELLOW }),
+        alongCurve(wArm, 0, 3.2, { from: 18, to: wLen }),
+      ))
+    }
+
+    // ── ZEBRA crossings across each at-grade approach ──
+    const zebraItems = []
+    const addZebra = (curve, at, width) => {
+      if (!curve) return
+      const [s] = walk(curve, 1, { from: at, to: at + 0.01 })
+      if (!s) return
+      const n = Math.floor(width / 1.15)
+      for (let k = 0; k <= n; k++) {
+        const off = (k - n / 2) * 1.15
+        zebraItems.push({
+          p: new THREE.Vector3(s.p.x + s.left.x * off, 0.05, s.p.z + s.left.z * off),
+          ry: s.ry,
+        })
+      }
+    }
+    addZebra(eArm, 26, 22)
+    addZebra(wArm, 20, 6)
+    list.push(instanced(
+      new THREE.BoxGeometry(0.55, 0.02, 4.4),
+      new THREE.MeshLambertMaterial({ color: MARK_WHITE }),
+      zebraItems,
+    ))
+
+    // ── BRTS station platform + red roof (Janmarg style) ──
+    const [st] = walk(eArm, 1, { from: 88, to: 88.01 })
+    if (st) {
+      const platMat = new THREE.MeshLambertMaterial({ color: '#b9b2a4' })
+      const roofMat = new THREE.MeshLambertMaterial({ color: '#8c2730' })
+      const colMat = new THREE.MeshPhongMaterial({ color: '#4c5057', shininess: 40, specular: new THREE.Color('#2a2d33') })
+      const at = (y, sy) => ({ p: new THREE.Vector3(st.p.x, y, st.p.z), ry: st.ry, sy })
+      const plat = new THREE.BoxGeometry(2.8, 1, 34)
+      plat.translate(0, 0.5, 0)
+      const pm = instanced(plat, platMat, [at(0, 1)])
+      pm.castShadow = true
+      list.push(pm)
+      const roof = new THREE.BoxGeometry(3.6, 0.25, 35)
+      roof.translate(0, 3.4, 0)
+      list.push(instanced(roof, roofMat, [at(0, 1)]))
+      const colItems = []
+      for (const oz of [-14, -7, 0, 7, 14]) {
+        colItems.push({
+          p: new THREE.Vector3(
+            st.p.x + Math.sin(st.ry) * oz, 1.9, st.p.z + Math.cos(st.ry) * oz,
+          ),
+          ry: st.ry,
+        })
+      }
+      list.push(instanced(new THREE.CylinderGeometry(0.09, 0.09, 2.8, 6), colMat, colItems))
+    }
 
     return { list, asphaltMats }
   }, [])
@@ -178,130 +352,19 @@ export default function Roads({ env }) {
     }
   }, [wp.shininess, wp.specular, wp.color, asphaltMats])
 
-  // zebra stripes across each at-grade approach
-  const zebra = useMemo(() => {
-    const items = []
-    const addZebra = (angle, tz, width) => {
-      const c = Math.cos(angle), s = Math.sin(angle)
-      const left = [-s, c]
-      const nStripes = Math.floor(width / 1.15)
-      for (let k = 0; k <= nStripes; k++) {
-        const off = (k - nStripes / 2) * 1.15
-        items.push({
-          x: JC.x + c * tz + left[0] * off,
-          z: JC.z + s * tz + left[1] * off,
-          ry: Math.atan2(c, s),
-        })
-      }
-    }
-    addZebra(thE, 26, 22)
-    addZebra(thW, 24, 6)
-    return items
-  }, [])
-
   return (
     <group>
-      {/* plain rectangular crossing under the deck (no roundabout here) */}
-      <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
-        <mesh rotation-x={-Math.PI / 2} position={[2, 0.012, 0]} receiveShadow>
-          <planeGeometry args={[76, 27]} />
-          <meshPhongMaterial
-            color={`#${wp.color.getHexString()}`}
-            shininess={wp.shininess}
-            specular={`#${wp.specular.getHexString()}`}
-          />
-        </mesh>
-      </group>
+      {/* the junction box itself — everything crosses here, under the deck */}
+      <mesh rotation-x={-Math.PI / 2} position={[JC.x, 0.012, JC.z]} receiveShadow>
+        <circleGeometry args={[30, 40]} />
+        <meshPhongMaterial
+          color={`#${wp.color.getHexString()}`}
+          shininess={wp.shininess}
+          specular={`#${wp.specular.getHexString()}`}
+        />
+      </mesh>
 
-      {/* flyover + piers + SP service roads (instanced) */}
       {list.map((m, i) => <primitive key={i} object={m} />)}
-
-      {/* ── AMBLI RD: wide arm with BRTS median corridor ── */}
-      <group position={[JC.x, 0, JC.z]} rotation-y={-thE}>
-        <mesh rotation-x={-Math.PI / 2} position={[(L + 24) / 2, 0.02, 0]} receiveShadow>
-          <planeGeometry args={[L - 20, 25]} />
-          <meshPhongMaterial
-            color={`#${wp.color.getHexString()}`}
-            shininess={wp.shininess}
-            specular={`#${wp.specular.getHexString()}`}
-          />
-        </mesh>
-        {/* BRTS corridor: paler concrete running surface in the median */}
-        <mesh rotation-x={-Math.PI / 2} position={[(L + 60) / 2, 0.035, 0]}>
-          <planeGeometry args={[L - 60, 7]} />
-          <meshLambertMaterial color="#47474d" />
-        </mesh>
-        {/* median kerbs separating BRTS from general lanes */}
-        {[-5.5, 5.5].map(off => (
-          <mesh key={off} position={[(L + 70) / 2, 0.18, off]} castShadow>
-            <boxGeometry args={[L - 80, 0.36, 0.5]} />
-            <meshLambertMaterial color="#9a9184" />
-          </mesh>
-        ))}
-        {/* lane dashes: two general lanes on each side of the bus corridor */}
-        {[-9.25, 9.25].map(off =>
-          Array.from({ length: Math.floor((L - 46) / 8) }).map((_, k) => (
-            <mesh
-              key={`${off}-${k}`}
-              position={[36 + k * 8, 0.055, off]}
-            >
-              <boxGeometry args={[2.6, 0.02, 0.18]} />
-              <meshLambertMaterial color={MARK_WHITE} />
-            </mesh>
-          )),
-        )}
-        {/* solid edge lines along the outer kerbs */}
-        {[-12.1, 12.1].map(off => (
-          <mesh key={off} position={[(L + 40) / 2, 0.05, off]}>
-            <boxGeometry args={[L - 44, 0.02, 0.16]} />
-            <meshLambertMaterial color={MARK_WHITE} />
-          </mesh>
-        ))}
-        {/* BRTS station platform + red roof (Janmarg style) */}
-        <group position={[78, 0, 0]}>
-          <mesh position-y={0.5} castShadow>
-            <boxGeometry args={[34, 1, 2.8]} />
-            <meshLambertMaterial color="#b9b2a4" />
-          </mesh>
-          <mesh position-y={3.4} castShadow>
-            <boxGeometry args={[35, 0.25, 3.6]} />
-            <meshLambertMaterial color="#8c2730" />
-          </mesh>
-          {[-14, -7, 0, 7, 14].map(ox => (
-            <mesh key={ox} position={[ox, 1.9, 0]}>
-              <cylinderGeometry args={[0.09, 0.09, 2.8, 6]} />
-              <meshPhongMaterial color="#4c5057" shininess={40} specular="#2a2d33" />
-            </mesh>
-          ))}
-        </group>
-        {/* pavements */}
-        {[-1, 1].map(sgn => (
-          <mesh key={sgn} position={[(L + 24) / 2, 0.12, sgn * 14.4]} receiveShadow>
-            <boxGeometry args={[L - 20, 0.24, 3.6]} />
-            <meshLambertMaterial color="#9a8f80" />
-          </mesh>
-        ))}
-      </group>
-
-      {/* ── THE THIN WEST LANE between two complexes ── */}
-      <group position={[JC.x, 0, JC.z]} rotation-y={-thW}>
-        <mesh rotation-x={-Math.PI / 2} position={[(L + 20) / 2, 0.02, 0]} receiveShadow>
-          <planeGeometry args={[L - 24, 7]} />
-          <meshLambertMaterial color={ASPHALT_OLD} />
-        </mesh>
-        <mesh position={[(L + 20) / 2, 0.05, 0]}>
-          <boxGeometry args={[L - 30, 0.02, 0.15]} />
-          <meshLambertMaterial color={MARK_YELLOW} />
-        </mesh>
-      </group>
-
-      {/* zebra crossings */}
-      {zebra.map((zc, i) => (
-        <mesh key={i} position={[zc.x, 0.055, zc.z]} rotation-y={zc.ry}>
-          <boxGeometry args={[0.62, 0.02, 3.2]} />
-          <meshLambertMaterial color={MARK_WHITE} />
-        </mesh>
-      ))}
     </group>
   )
 }
