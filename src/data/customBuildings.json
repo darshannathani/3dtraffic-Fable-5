@@ -2,7 +2,10 @@
   "comment": "Hand-traced footprints missing from OSM, drawn on geojson.io. Rings are [lon, lat]; they are projected about osm.json's origin at load, so they survive re-running scripts/fetch-osm.mjs.",
   "buildings": [
     {
-      "name": "SW complex (traced 2026-08-02)",
+      "name": "SATYAMEV ELITE",
+      "comment": "13-floor office, traced 2026-08-02",
+      "floors": 13,
+      "height": 41.6,
       "ring": [
         [72.4758641, 23.0253776],
         [72.4760308, 23.0254473],

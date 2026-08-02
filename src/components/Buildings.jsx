@@ -233,10 +233,9 @@ export default function Buildings({ env }) {
     tankMesh.instanceColor.needsUpdate = true
     tankMesh.castShadow = true
 
-    // rooftop name board on the biggest complex by the junction
-    const hero = buildings
-      .filter(b => b.distJC < 160)
-      .sort((a, b2) => b2.area - a.area)[0]
+    // rooftop name board on the real SATYAMEV ELITE (the hand-traced 13-floor
+    // office), not whichever complex happens to be biggest
+    const hero = buildings.find(b => b.name === 'SATYAMEV ELITE')
 
     return { meshes, tanks: tankMesh, board: hero }
   }, [mats])

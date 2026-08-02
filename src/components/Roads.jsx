@@ -1,8 +1,10 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   spCenterline, deckProfile, armCurve, armLength, JC, DECK_HALF,
 } from '../sim/routes.js'
+import { network, WORK_R } from '../sim/network.js'
 
 const ASPHALT = '#2b2b30'
 const ASPHALT_OLD = '#35353b'
@@ -27,6 +29,48 @@ const LANE_OFF = 9.25
 const EDGE_OFF = 12.1
 const PAVE_OFF = 14.4
 const WEST_HALF = 3.5
+
+// The rest of the mapped street grid — the lanes behind the complexes,
+// Gala Gymkhana Rd, the society roads. Without these, buildings that face a
+// minor road (like SATYAMEV ELITE) float in empty ground.
+const MINOR_HALF = {
+  primary: 8,
+  secondary: 7,
+  tertiary: 6.5,
+  unclassified: 4.5,
+  residential: 3.2,
+  living_street: 2.8,
+  service: 2.6,
+  track: 2,
+}
+// already rendered as detailed ribbons above
+const RENDERED_RE = /sardar\s*patel\s*ring|vakil\s*saheb|ambli\s*bopal/i
+
+/** Flat ribbon along a raw [[x, z], …] polyline (per-vertex left normals). */
+function polyRibbon(pts, halfWidth, y) {
+  const pos = []
+  const idx = []
+  const n = pts.length
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)]
+    const b = pts[Math.min(n - 1, i + 1)]
+    let dx = b[0] - a[0], dz = b[1] - a[1]
+    const l = Math.hypot(dx, dz) || 1
+    dx /= l; dz /= l
+    const lx = dz, lz = -dx
+    pos.push(pts[i][0] + lx * halfWidth, y, pts[i][1] + lz * halfWidth)
+    pos.push(pts[i][0] - lx * halfWidth, y, pts[i][1] - lz * halfWidth)
+    if (i > 0) {
+      const p = (i - 1) * 2, q = i * 2
+      idx.push(p, q, p + 1, p + 1, q, q + 1)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
 
 /** Build one InstancedMesh from a list of {p, ry, rx, s*} transforms. */
 function instanced(geo, mat, items, colors = null) {
@@ -288,6 +332,32 @@ export default function Roads({ env }) {
         new THREE.MeshLambertMaterial({ color: MARK_YELLOW }),
         alongCurve(wArm, 0, 3.2, { from: 18, to: wLen }),
       ))
+    }
+
+    // ── THE MINOR STREET GRID: every other mapped road, one merged mesh ──
+    // Sits a touch lower than the detailed ribbons so overlaps never flicker.
+    const minorGeos = []
+    for (const r of network.osm.roads) {
+      if (r.bridge) continue
+      if (RENDERED_RE.test(r.name || '')) continue
+      const half = MINOR_HALF[r.cls]
+      if (!half) continue
+      const clipped = network.clipToRadius(r.pts, WORK_R)
+      if (clipped.length < 2 || network.plLength(clipped) < 8) continue
+      minorGeos.push(polyRibbon(network.resample(clipped, 6), half, 0.015))
+    }
+    if (minorGeos.length) {
+      const minorMat = new THREE.MeshPhongMaterial({
+        color: ASPHALT_OLD, shininess: 4, specular: new THREE.Color('#050505'),
+      })
+      asphaltMats.push(minorMat)
+      const merged = mergeGeometries(minorGeos, false)
+      minorGeos.forEach(g => g.dispose())
+      if (merged) {
+        const m = new THREE.Mesh(merged, minorMat)
+        m.receiveShadow = true
+        list.push(m)
+      }
     }
 
     // ── ZEBRA crossings across each at-grade approach ──

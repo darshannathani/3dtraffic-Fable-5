@@ -198,6 +198,7 @@ const projectLL = ([lon, lat]) => [
 const customBuildings = custom.buildings.map(b => ({
   pts: b.ring.map(projectLL),
   height: b.height,
+  name: b.name,
 }))
 
 // ── build the final list ──────────────────────────────────────────────
@@ -222,6 +223,7 @@ export const buildings = (() => {
       distJC,
       height: b.height ?? synthHeight(area, distJC, rnd),
       tone: rnd(),
+      name: b.name,
     })
   }
   out.culled = culled
