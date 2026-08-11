@@ -21,18 +21,21 @@ export const JUNCTION = {
   lat: 23.0257512,
   lon: 72.4766742,
 
-  // Arm ORDER is load-bearing: 0..3 = N, E, S, W by true compass, because
-  // useTomTomFlow samples fixed bearings [0, 90, 180, 270] and the sim indexes
-  // armFlow/queues by the same number. Geometry (angles, lengths) now comes
-  // from the real OSM centrelines in sim/network.js — only the labels live here.
-  // NOTE: the real junction is UNSIGNALISED — traffic filters through under
-  // the bridge from all sides.
-  arms: [
-    { name: 'SP Ring Rd (N)' },
-    { name: 'Ambli Rd' },
-    { name: 'SP Ring Rd (S)' },
-    { name: 'Dev Kutir Ln' },
-  ],
+  // Arms are NOT listed here any more. `src/sim/network.js` derives them from
+  // the road graph: however many the junction really has, ordered clockwise
+  // from north, named from OSM. Anything that used to index arms 0..3 as
+  // N/E/S/W now asks `armByBearing()` for the arm pointing a given way.
+}
+
+// ── Corridors the map does not tell us about ────────────────────────
+//
+// The Janmarg BRTS corridor down the middle of Ambli Bopal Road is real, but
+// nothing in the baked OSM data marks it — no `busway` class, no bus lane
+// tags on the arm. Until a bake carries that, it is declared here by the
+// bearing of the arm it runs along, so the route builder can find the arm
+// through the graph rather than assuming arm index 1.
+export const CORRIDORS = {
+  transitBearing: 90,   // set to null for a junction with no transit corridor
 }
 
 // ── Traffic ─────────────────────────────────────────────────────────

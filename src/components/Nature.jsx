@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
-  JC, spCenterline, armCurve, armLength, curvePoint,
+  JC, spCenterline, armCurve, armLength, curvePoint, armIndexByBearing,
 } from '../sim/routes.js'
 import { pointClear } from '../sim/buildings.js'
 
@@ -61,7 +61,8 @@ function makeSway(mat, base) {
 }
 
 /** Dusty ground, avenue trees, Ambli median greenery. */
-const E = 1
+// arm resolved by bearing, not by fixed index (see sim/network.js)
+const E = armIndexByBearing(90)
 
 export default function Nature({ env }) {
   const wet = env?.wetness ?? 0

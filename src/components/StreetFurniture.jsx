@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import {
-  spCenterline, deckProfile, armCurve, armLength, curvePoint, JC,
+  spCenterline, deckProfile, armCurve, armLength, curvePoint, JC, armIndexByBearing,
 } from '../sim/routes.js'
 import { pointClear } from '../sim/buildings.js'
 
@@ -21,7 +21,9 @@ function poolGeometry(r, seg = 20) {
 
 /** Streetlights (incl. on the flyover) + small street furniture.
  *  The real junction is unsignalised, so no traffic lights here. */
-const E = 1, W = 3
+// arms resolved by bearing, not by fixed index (see sim/network.js)
+const E = armIndexByBearing(90)
+const W = armIndexByBearing(270)
 
 export default function StreetFurniture({ env }) {
   // ── streetlight positions: {x, y, z} (y = base height) ──

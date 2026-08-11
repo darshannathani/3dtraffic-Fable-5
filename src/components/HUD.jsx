@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { JUNCTION } from '../config.js'
+import { arms } from '../sim/network.js'
 
 // same green→amber→red ramp as the 3D heatmap, for the arm bars
 function flowColor(f) {
@@ -89,10 +90,11 @@ export default function HUD({
 
         {/* per-arm live flow + queue lengths */}
         <div className="hud-arms">
-          {JUNCTION.arms.map((arm, i) => {
-            const f = armFlow[i]
+          {/* however many arms the junction has, named and ordered by the graph */}
+          {arms.map((arm, i) => {
+            const f = armFlow[i] ?? 1
             return (
-              <div className="hud-arm" key={arm.name}>
+              <div className="hud-arm" key={arm.index}>
                 <span className="arm-name">{arm.name}</span>
                 <div className="arm-bar">
                   <div

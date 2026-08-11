@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   spCenterline, deckProfile, armCurve, armLength, JC, DECK_HALF,
+  armIndexByBearing, armHalfWidth,
 } from '../sim/routes.js'
 import { network, WORK_R } from '../sim/network.js'
 
@@ -12,8 +13,10 @@ const CONCRETE = '#d3ccba'   // the pale deck concrete from the photos
 const MARK_WHITE = '#e9e4d5'
 const MARK_YELLOW = '#d8b13c'
 
-// arm indices
-const E = 1, W = 3
+// The arms these bespoke cross-sections belong to, resolved by compass
+// bearing rather than by a fixed index — see sim/network.js.
+const E = armIndexByBearing(90)
+const W = armIndexByBearing(270)
 
 // Real lateral offsets of the at-grade service roads, measured off the OSM
 // carriageways. They are NOT symmetric about the flyover.
@@ -28,7 +31,6 @@ const KERB_OFF = 5.5
 const LANE_OFF = 9.25
 const EDGE_OFF = 12.1
 const PAVE_OFF = 14.4
-const WEST_HALF = 3.5
 
 // The rest of the mapped street grid — the lanes behind the complexes,
 // Gala Gymkhana Rd, the society roads. Without these, buildings that face a
@@ -321,8 +323,11 @@ export default function Roads({ env }) {
 
     // ── THE THIN WEST LANE between the complexes ──
     if (wArm) {
+      // width from the arm's own road class — this used to be a fixed 3.5 m
+      // "thin lane", which stopped being true the moment the graph identified
+      // the west arm as Ambli Bopal Road carrying on rather than a side lane
       const westMesh = new THREE.Mesh(
-        ribbon(wArm, { halfWidth: WEST_HALF, y: 0.02, from: 0, to: wLen }),
+        ribbon(wArm, { halfWidth: armHalfWidth(W), y: 0.02, from: 0, to: wLen }),
         new THREE.MeshLambertMaterial({ color: ASPHALT_OLD }),
       )
       westMesh.receiveShadow = true

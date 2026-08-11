@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { armCurve, armLength, curvePoint } from '../sim/routes.js'
+import { armCurve, armLength, curvePoint, armIndexByBearing } from '../sim/routes.js'
 
 function mulberry32(seed) {
   return function () {
@@ -32,10 +32,13 @@ export default function Pedestrians() {
 
     // walk lines follow the real kerbs; offsets match the pavements drawn in
     // Roads.jsx, and the crossing sits on the zebra it paints at t = 26.
-    const eArm = armCurve(1)
-    const wArm = armCurve(3)
-    const eLen = armLength(1)
-    const wLen = armLength(3)
+    // arms resolved by bearing, not by fixed index (see sim/network.js)
+    const E = armIndexByBearing(90)
+    const W = armIndexByBearing(270)
+    const eArm = armCurve(E)
+    const wArm = armCurve(W)
+    const eLen = armLength(E)
+    const wLen = armLength(W)
     const pE = (t, off) => { const p = curvePoint(eArm, t, off); return [p.x, p.z] }
     const pW = (t, off) => { const p = curvePoint(wArm, t, off); return [p.x, p.z] }
 

@@ -1,18 +1,25 @@
 import * as THREE from 'three'
 import osm from '../data/osm.json' with { type: 'json' }
+import { buildGraph, bearingOf, levelOf, rankOf } from './graph.js'
 
 /**
- * The real road network, projected from OpenStreetMap.
+ * The scene's junction, derived from the road graph.
  *
- * This is the single source of truth for where anything in the scene sits.
- * Roads AND buildings both come out of `src/data/osm.json`, which is baked by
- * `scripts/fetch-osm.mjs` about the true junction centre — so they are aligned
- * by construction. (Previously the roads were hand-drawn control points and the
- * buildings were separately traced, which is why roads cut through buildings.)
+ * This module used to find the junction by matching road names — `/sardar\s*
+ * patel\s*ring/i` for the through road, `/ambli\s*bopal/i` for the cross road,
+ * plus a hand-written heuristic for the thin west lane — and then assumed
+ * exactly four arms in the order N, E, S, W. That only ever described Vakil
+ * Bridge.
  *
- * Scene convention: +X = east, +Z = SOUTH, so north is -Z. The junction centre
- * — the point under the deck where the flyover crosses the arm road — is the
- * origin, so `JC` is (0, 0, 0).
+ * Now `sim/graph.js` welds the baked ways into a node/edge graph, and the
+ * scene is built around whichever junction the graph says is the most
+ * important one near the origin. It has however many arms it really has,
+ * ordered clockwise from north, and callers ask for the arm they want by
+ * COMPASS BEARING rather than by index. Retargeting the twin to another
+ * junction is now a matter of baking a different focus point — no code edits.
+ *
+ * Scene convention: +X = east, +Z = SOUTH, so north is -Z. The junction sits
+ * at the origin, so `JC` is (0, 0, 0).
  */
 
 export const JC = new THREE.Vector3(0, 0, 0)
@@ -25,7 +32,7 @@ export const DECK_HALF = 10.5
 /** How far from JC we build geometry. Beyond this the fog takes over. */
 export const WORK_R = 330
 
-/** Length of the approach ramps at each end of the real bridge (m). */
+/** Length of the approach ramps at each end of an elevated deck (m). */
 const RAMP = 140
 
 // ── polyline helpers, on plain [[x, z], …] ────────────────────────────
@@ -96,17 +103,9 @@ function clipToRadius(pts, r) {
   return pts.slice(a, b + 1)
 }
 
-// ── road selection ────────────────────────────────────────────────────
-
-const named = re => osm.roads.filter(r => re.test(r.name || ''))
-const isBridge = r => !!r.bridge
-
-const RING_RE = /sardar\s*patel\s*ring|vakil\s*saheb/i
-const ARM_RE = /ambli\s*bopal/i
-
 /**
- * Merge a set of parallel carriageways into one centreline: walk the spine and
- * average in the nearest point of any sibling within `maxSep` metres.
+ * Merge parallel carriageways into one centreline: walk the spine and average
+ * in the nearest point of any sibling within `maxSep` metres.
  */
 function centreline(ways, maxSep = 45) {
   if (!ways.length) return null
@@ -128,146 +127,63 @@ function centreline(ways, maxSep = 45) {
 /** Orient a polyline so it runs north → south (-Z → +Z). */
 const northToSouth = pts => (pts[0][1] <= pts.at(-1)[1] ? pts : [...pts].reverse())
 
-// ── the ring-road through axis (the flyover) ──────────────────────────
-
-const bridgeWays = named(RING_RE).filter(isBridge)
-const fullBridge = northToSouth(centreline(bridgeWays))
-const bridgeCum = cumulative(fullBridge)
-
-// where JC falls along the full bridge, and how far the bridge runs each way
-const jcOnBridge = (() => {
-  let best = 0, bd = Infinity
-  fullBridge.forEach((p, i) => { const d = fromJC(p); if (d < bd) { bd = d; best = i } })
-  return bridgeCum[best]
-})()
-const bridgeLen = bridgeCum.at(-1)
-
-const spPts = clipToRadius(fullBridge, WORK_R)
-/** Arc-length offset from the clipped curve's north end to the bridge's. */
-const spStartOnBridge = (() => {
-  const first = spPts[0]
-  let best = 0, bd = Infinity
-  fullBridge.forEach((p, i) => { const d = dist(p, first); if (d < bd) { bd = d; best = i } })
-  return bridgeCum[best]
-})()
-
 const toCurve = pts =>
   new THREE.CatmullRomCurve3(
     pts.map(p => new THREE.Vector3(p[0], 0, p[1])), false, 'catmullrom', 0.15,
   )
 
-/** SP Ring Road / flyover centreline, north end → south end. */
-export function spCenterline() {
-  return toCurve(spPts)
+// ── the graph, and the junction the scene is built around ─────────────
+
+export const graph = buildGraph(osm)
+
+/**
+ * The junction at the centre of the scene. The bake puts the focus point at
+ * the origin, so we look for the most important junction near it — "most
+ * important" being the biggest road class, then the most arms, then proximity.
+ */
+export const junction = graph.principalJunction(0, 0, 150)
+
+if (!junction) {
+  throw new Error(
+    'No junction found near the scene origin. Re-bake with a --focus that ' +
+    'lands on a real intersection (see scripts/build-osm.mjs).',
+  )
 }
 
 /**
- * Deck elevation at `d` metres along the clipped centreline. Derived from where
- * the REAL bridge starts and ends, so the ramps sit where they actually are
- * (for this junction the bridge runs well past our window, so the deck is at
- * full height right across the scene).
+ * The scene's arms, ordered clockwise from north, each walked outward past
+ * the side streets that fragment it so it reaches the edge of the scene.
  */
-export function deckProfile(d /* , L */) {
-  const onBridge = spStartOnBridge + d
-  const up = smooth(clamp01(onBridge / RAMP))
-  const down = smooth(clamp01((bridgeLen - onBridge) / RAMP))
-  return DECK_Y * Math.min(up, down)
-}
-
-// ── the four arms, outward from JC ────────────────────────────────────
-
-/**
- * Chain connected ways outward so a short stub becomes a usable arm. OSM in
- * this area doesn't always share a node between adjacent ways, so endpoints
- * are snapped within SNAP metres rather than matched exactly.
- */
-const SNAP = 12
-
-function chainOutward(seedPts, maxLen) {
-  const out = [...seedPts]
-  const used = new Set()
-  while (plLength(out) < maxLen) {
-    const tail = out.at(-1)
-    const prev = out.at(-2) || out[0]
-    const dir = [tail[0] - prev[0], tail[1] - prev[1]]
-    const dl = Math.hypot(...dir) || 1
-
-    let pick = null, pickPts = null, bestTurn = Infinity
-    for (const r of osm.roads) {
-      if (used.has(r) || r.pts.length < 2) continue
-      const dHead = dist(r.pts[0], tail)
-      const dTail = dist(r.pts.at(-1), tail)
-      if (Math.min(dHead, dTail) > SNAP) continue
-      const pts = dHead <= dTail ? r.pts : [...r.pts].reverse()
-      const nd = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]]
-      const nl = Math.hypot(...nd) || 1
-      const turn = Math.acos(Math.max(-1, Math.min(1,
-        (dir[0] * nd[0] + dir[1] * nd[1]) / (dl * nl))))
-      if (turn < bestTurn && turn < Math.PI / 2.5) {
-        bestTurn = turn; pick = r; pickPts = pts
-      }
-    }
-    if (!pick) break
-    used.add(pick)
-    out.push(...pickPts)
+export const arms = junction.arms.map((arm, i) => {
+  const pts = graph.extendArm(arm, WORK_R)
+  const tip = atLength(pts, Math.min(40, plLength(pts)))
+  return {
+    index: i,
+    pts,
+    name: arm.name ?? `${arm.cls} arm`,
+    cls: arm.cls,
+    rank: rankOf(arm.cls),
+    lanes: arm.lanes ?? null,
+    dual: !!arm.dual,
+    oneway: !!arm.oneway,
+    length: plLength(pts),
+    angle: Math.atan2(tip[1] - pts[0][1], tip[0] - pts[0][0]),
+    bearing: bearingOf(pts[0], tip),
   }
-  return out
-}
+})
 
-/**
- * Build one arm: the stretch of road leaving JC on the given compass bearing.
- * Returns points ordered OUTWARD from the junction.
- */
-function buildArm(ways, bearingDeg, maxLen) {
-  const cl = centreline(ways)
-  if (!cl) return null
-  // orient outward: keep the end that lies in the bearing direction
-  const br = (bearingDeg * Math.PI) / 180
-  const want = [Math.sin(br), -Math.cos(br)] // +X east, -Z north
-  const score = p => p[0] * want[0] + p[1] * want[1]
-  const ordered = score(cl.at(-1)) >= score(cl[0]) ? cl : [...cl].reverse()
-  // start from the point nearest JC and run outward
-  let c = 0, cd = Infinity
-  ordered.forEach((p, i) => { const d = fromJC(p); if (d < cd) { cd = d; c = i } })
-  let pts = ordered.slice(c)
-  // the arm must actually reach the junction — a side lane's nearest vertex can
-  // sit 20 m out, which would leave a hole where it meets the box
-  if (fromJC(pts[0]) > 3) pts = [[0, 0], ...pts]
-  if (plLength(pts) < maxLen) pts = chainOutward(pts, maxLen)
-  // trim to maxLen
-  const cum = cumulative(pts)
-  const keep = pts.filter((_, i) => cum[i] <= maxLen)
-  return keep.length >= 2 ? keep : pts.slice(0, 2)
-}
+/** How many arms this junction actually has. */
+export const armCount = arms.length
 
-const ARM_LEN = WORK_R
-
-// N and S come off the ring-road axis itself; E is Ambli Rd; W is the lane
-// that squeezes between the complexes.
-const westSeed = osm.roads.filter(r =>
-  r.cls === 'residential' &&
-  r.pts.some(p => p[0] < 0 && fromJC(p) < 45 && Math.abs(p[1]) < 45))
-
-const armPts = [
-  // N: ring road northwards
-  clipToRadius(fullBridge, ARM_LEN).filter(p => p[1] <= 0).reverse(),
-  // E: Ambli Bopal Road
-  buildArm(named(ARM_RE), 90, ARM_LEN),
-  // S: ring road southwards
-  clipToRadius(fullBridge, ARM_LEN).filter(p => p[1] >= 0),
-  // W: the thin lane
-  buildArm(westSeed, 270, ARM_LEN),
-]
-
-/** Arm centreline as a curve, running OUTWARD from JC. i = 0..3 → N,E,S,W. */
+/** Arm centreline as a curve, running OUTWARD from JC. */
 export function armCurve(i) {
-  const pts = armPts[i]
-  return pts && pts.length >= 2 ? toCurve(pts) : null
+  const a = arms[i]
+  return a && a.pts.length >= 2 ? toCurve(a.pts) : null
 }
 
 /** Arm points (outward from JC), for callers that want raw polylines. */
 export function armPoints(i) {
-  return armPts[i]
+  return arms[i]?.pts ?? null
 }
 
 /**
@@ -275,10 +191,136 @@ export function armPoints(i) {
  * matching how the old hand-authored `JUNCTION.arms[].angle` was consumed.
  */
 export function armAngle(i) {
-  const pts = armPts[i]
-  if (!pts || pts.length < 2) return 0
-  const a = pts[0], b = atLength(pts, Math.min(40, plLength(pts)))
-  return Math.atan2(b[1] - a[1], b[0] - a[0])
+  return arms[i]?.angle ?? 0
 }
 
-export const network = { osm, plLength, resample, closestOn, atLength, clipToRadius }
+/** Compass bearing of arm `i`, 0 = north, 90 = east. */
+export function armBearing(i) {
+  return arms[i]?.bearing ?? 0
+}
+
+/**
+ * The arm closest to a compass bearing, or null if nothing points that way.
+ *
+ * This is what replaced the `const N = 0, E = 1, S = 2, W = 3` constants:
+ * a five-arm junction has no "the east arm" at index 1, but it does have an
+ * arm nearest to 90°, and that is what callers actually mean.
+ */
+export function armByBearing(deg, tolerance = 55) {
+  let best = null
+  let bd = tolerance
+  for (const a of arms) {
+    // shortest angular distance, so 350° and 10° are 20° apart
+    const off = Math.abs(((a.bearing - deg + 540) % 360) - 180)
+    if (off < bd) { bd = off; best = a }
+  }
+  return best
+}
+
+/** Index of the arm nearest a bearing, or -1. */
+export const armIndexByBearing = (deg, tolerance) =>
+  armByBearing(deg, tolerance)?.index ?? -1
+
+/**
+ * Lanes across an arm, both directions, when OSM does not say.
+ *
+ * Indian urban roads of a given class are consistent enough that the class is
+ * a decent estimate; a `lanes` tag always wins over this.
+ */
+const CLASS_LANES = {
+  motorway: 6, trunk: 4, primary: 4, secondary: 4, tertiary: 2,
+  unclassified: 2, residential: 2, living_street: 1, service: 1,
+  track: 1, busway: 2, road: 2,
+  motorway_link: 2, trunk_link: 2, primary_link: 2, secondary_link: 2, tertiary_link: 2,
+}
+
+/** Total lane count across an arm, counting both carriageways of a dual. */
+export function armLanes(i) {
+  const a = typeof i === 'number' ? arms[i] : i
+  if (!a) return 2
+  const base = a.lanes ?? CLASS_LANES[a.cls] ?? 2
+  return a.dual ? base * 2 : base
+}
+
+/**
+ * Half the paved width of an arm, in metres.
+ *
+ * This replaced the per-arm constants the renderer used to carry (a fixed
+ * 3.5 m half-width for "the thin west lane", for one), which silently became
+ * wrong the moment the graph identified that arm as a main road.
+ */
+export function armHalfWidth(i) {
+  const a = typeof i === 'number' ? arms[i] : i
+  if (!a) return 3.5
+  return Math.max(3, (armLanes(a) * 3.3) / 2 + 1.4)
+}
+
+// ── the elevated through route ────────────────────────────────────────
+
+/**
+ * The flyover, found by its `bridge` tag rather than by name.
+ *
+ * A bridge crossing over the junction is not one of its arms — in the graph
+ * the two never meet, which is exactly right — so the deck is assembled from
+ * the bridge ways near the junction instead.
+ */
+const bridgeWays = osm.roads.filter(r =>
+  r.bridge && levelOf(r) > 0 && r.pts.some(p => fromJC(p) < WORK_R * 1.6))
+
+/** True when this junction has an elevated road over it. */
+export const hasBridge = bridgeWays.length > 0
+
+/**
+ * The through axis: the flyover if there is one, otherwise the straightest
+ * pair of opposing arms — the road that carries on through the junction.
+ */
+const throughAxis = (() => {
+  if (hasBridge) return northToSouth(centreline(bridgeWays))
+
+  // pick the two arms that most nearly oppose each other, preferring big roads
+  let best = null
+  let bestScore = -Infinity
+  for (let i = 0; i < arms.length; i++) {
+    for (let j = i + 1; j < arms.length; j++) {
+      const spread = Math.abs(((arms[i].bearing - arms[j].bearing + 540) % 360) - 180)
+      const straightness = 1 - spread / 180 // 1 when exactly opposite
+      const score = straightness * 4 + (arms[i].rank + arms[j].rank) / 10
+      if (score > bestScore) { bestScore = score; best = [arms[i], arms[j]] }
+    }
+  }
+  if (!best) return arms[0] ? [...arms[0].pts].reverse() : [[0, 0], [0, 1]]
+  return northToSouth([...best[0].pts].reverse().concat(best[1].pts.slice(1)))
+})()
+
+const axisCum = cumulative(throughAxis)
+const axisLen = axisCum.at(-1)
+
+const spPts = clipToRadius(throughAxis, WORK_R)
+
+/** Arc-length offset from the clipped curve's north end to the axis's. */
+const spStartOnAxis = (() => {
+  const first = spPts[0]
+  let best = 0, bd = Infinity
+  throughAxis.forEach((p, i) => { const d = dist(p, first); if (d < bd) { bd = d; best = i } })
+  return axisCum[best]
+})()
+
+/** The through-route centreline, north end → south end. */
+export function spCenterline() {
+  return toCurve(spPts)
+}
+
+/**
+ * Deck elevation at `d` metres along the clipped centreline. Derived from
+ * where the real bridge starts and ends, so the ramps sit where they actually
+ * are. A junction with no bridge is flat everywhere.
+ */
+export function deckProfile(d /* , L */) {
+  if (!hasBridge) return 0
+  const onAxis = spStartOnAxis + d
+  const up = smooth(clamp01(onAxis / RAMP))
+  const down = smooth(clamp01((axisLen - onAxis) / RAMP))
+  return DECK_Y * Math.min(up, down)
+}
+
+export const network = { osm, graph, plLength, resample, closestOn, atLength, clipToRadius }
