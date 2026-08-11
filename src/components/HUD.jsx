@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react'
 import { JUNCTION } from '../config.js'
 import { useWorld } from '../hooks/useWorld.jsx'
 
+/**
+ * The one piece of chrome over the render: a floating glass panel at the foot
+ * of the frame, with the place-name set large in the top corner.
+ *
+ * Everything in it is live — the flow source, the sky, the congestion, the
+ * per-arm queues — so the panel is a readout first and a control second. Press
+ * W for the render on its own; the title stays, as a caption.
+ */
+
 // same green→amber→red ramp as the 3D heatmap, for the arm bars
 function flowColor(f) {
   if (f >= 0.6) {
@@ -12,8 +21,16 @@ function flowColor(f) {
   return `rgb(${Math.round(239 - t * 0)}, ${Math.round(59 + t * 108)}, ${Math.round(47 - t * 3)})`
 }
 
+/**
+ * The weather modes, and the colour each gives the segmented control's thumb.
+ * `light` marks the ones whose thumb is bright enough to need dark text on it.
+ */
 const WX_OPTS = [
-  ['live', 'Live'], ['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm'], ['night', 'Night'],
+  { id: 'live', label: 'Live', thumb: 'rgba(255,255,255,0.16)' },
+  { id: 'clear', label: 'Clear', thumb: '#ffb067', light: true },
+  { id: 'rain', label: 'Rain', thumb: '#7fb6ff', light: true },
+  { id: 'storm', label: 'Storm', thumb: '#b39bff', light: true },
+  { id: 'night', label: 'Night', thumb: '#8fa3c8', light: true },
 ]
 
 export default function HUD({
@@ -27,21 +44,18 @@ export default function HUD({
 
   const pct = Math.round((1 - flow.factor) * 100)
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
-  const envLabel = [
-    timeOfDay,
-    env.desc,
-    env.tempC != null ? `${env.tempC}°C` : null,
-    env.live ? 'OPEN-METEO · LIVE' : 'weather offline',
-  ].filter(Boolean).join(' · ')
-  const modeLabel =
-    flow.mode === 'live' ? 'TOMTOM · LIVE'
-    : flow.mode === 'simulated' ? 'SIMULATED FLOW'
-    : 'CONNECTING…'
+  const sourceLabel =
+    flow.mode === 'live' ? 'TomTom · live'
+    : flow.mode === 'simulated' ? 'Simulated flow'
+    : 'Connecting…'
 
-  const armFlow = stats?.armFlow ?? [1, 1, 1, 1]
-  const queues = stats?.queues ?? [0, 0, 0, 0]
+  const armFlow = stats?.armFlow ?? []
+  const queues = stats?.queues ?? []
 
-  // Wallpaper mode — hide all UI chrome so the live 3D scene fills the screen.
+  const wxIndex = Math.max(0, WX_OPTS.findIndex(o => o.id === wx))
+  const wxMode = WX_OPTS[wxIndex]
+
+  // Wallpaper mode — hide the chrome so the live 3D scene fills the screen.
   const [chrome, setChrome] = useState(true)
 
   // Press "W" to toggle wallpaper view (Escape restores the interface).
@@ -57,97 +71,128 @@ export default function HUD({
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const toggles = [
+    ['Heat', heat, setHeat],
+    ['Overlay', overlay, setOverlay],
+    ['Cinematic', cinematic, setCinematic],
+    ['Film FX', fx, setFx],
+  ]
+
   return (
     <div className={`hud ${chrome ? '' : 'hud--wallpaper'}`}>
       <header className="hud-title">
-        <div className="hud-local">{JUNCTION.nameLocal}</div>
+        <div className="hud-eyebrow">{JUNCTION.city} · {JUNCTION.nameLocal}</div>
         <h1>{JUNCTION.name}</h1>
         <div className="hud-sub">
           {JUNCTION.subtitle} · {JUNCTION.lat.toFixed(4)}°N {JUNCTION.lon.toFixed(4)}°E
         </div>
       </header>
 
-      <section className="hud-panel">
-        <div className={`hud-chip ${flow.mode === 'live' ? 'live' : 'simulated'}`}>
+      <div className="hud-credit">vibe coded by Darshan Nathani</div>
+
+      {!chrome && (
+        <button type="button" className="hud-show" onClick={() => setChrome(true)}>
           <span className="dot" />
-          {modeLabel}
-        </div>
+          <span>Show panel · W</span>
+        </button>
+      )}
 
-        <div className={`hud-chip ${env.live ? 'live' : 'simulated'}`}>
-          <span className="dot" />
-          {envLabel}
-        </div>
-
-        <div className="hud-stat">
-          <label>Congestion</label>
-          <div className="bar">
-            <div className="bar-fill" style={{ width: `${pct}%` }} />
+      <div className="hud-dock">
+        <section className="hud-panel">
+          <div className="hud-status">
+            <div className={`hud-source ${flow.mode === 'live' ? 'live' : ''}`}>
+              <span className="dot" />
+              <span>{sourceLabel}</span>
+            </div>
+            <div className="hud-sky">
+              <span className="cond">
+                {timeOfDay}{env.desc ? ` · ${env.desc}` : ''}
+                {env.live ? '' : ' · offline'}
+              </span>
+              {env.tempC != null && <span className="temp">{env.tempC}°C</span>}
+            </div>
           </div>
-          <span className="val">{pct}%</span>
-        </div>
 
-        {flow.currentSpeed != null && (
-          <div className="hud-row">
-            <span>{flow.currentSpeed} km/h · busiest arm</span>
-            <span className="dim">free flow {flow.freeFlowSpeed} km/h</span>
-          </div>
-        )}
+          <div className="hud-rule" />
 
-        {/* per-arm live flow + queue lengths */}
-        <div className="hud-arms">
-          {/* however many arms the junction has, named and ordered by the graph */}
-          {arms.map((arm, i) => {
-            const f = armFlow[i] ?? 1
-            return (
-              <div className="hud-arm" key={arm.index}>
-                <span className="arm-name">{arm.name}</span>
-                <div className="arm-bar">
-                  <div
-                    className="arm-fill"
-                    style={{ width: `${Math.round((1 - f) * 100)}%`, background: flowColor(f) }}
-                  />
-                </div>
-                <span className="arm-q">{queues[i] ? `${queues[i]} queued` : 'clear'}</span>
+          <div className="hud-readout">
+            <div className="hud-stat">
+              <label>Congestion</label>
+              <div className="bar">
+                <div className="bar-fill" style={{ width: `${pct}%` }} />
               </div>
-            )
-          })}
-        </div>
+              <span className="val">{pct}%</span>
+            </div>
 
-        <div className="hud-weather">
-          <label>Weather{wx !== 'live' ? ' · forced' : ''}</label>
-          <div className="hud-seg">
-            {WX_OPTS.map(([id, txt]) => (
+            {flow.currentSpeed != null && (
+              <div className="hud-speed">
+                <span>{flow.currentSpeed} km/h · busiest arm</span>
+                <span>free flow {flow.freeFlowSpeed} km/h</span>
+              </div>
+            )}
+
+            {/* however many arms the junction has, named and ordered by the graph */}
+            <div className="hud-arms">
+              {arms.map((arm, i) => {
+                const f = armFlow[i] ?? 1
+                return (
+                  <div className="hud-arm" key={arm.index}>
+                    <span className="arm-name">{arm.name}</span>
+                    <div className="arm-bar">
+                      <div
+                        className="arm-fill"
+                        style={{ width: `${Math.round((1 - f) * 100)}%`, background: flowColor(f) }}
+                      />
+                    </div>
+                    <span className="arm-q">{queues[i] ? `${queues[i]} queued` : 'clear'}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="hud-seg-wrap">
+            <div
+              className="hud-seg"
+              style={{ '--i': wxIndex, '--n': WX_OPTS.length, '--thumb': wxMode.thumb }}
+            >
+              <span className="thumb" />
+              {WX_OPTS.map((o, i) => (
+                <button
+                  type="button"
+                  key={o.id}
+                  className={`${i === wxIndex ? 'on' : ''} ${o.light ? 'light' : ''}`}
+                  onClick={() => setWx(o.id)}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="hud-toggles">
+            {toggles.map(([label, on, set]) => (
               <button
-                key={id}
-                className={wx === id ? 'on' : ''}
-                onClick={() => setWx(id)}
+                type="button"
+                key={label}
+                className={on ? 'on' : ''}
+                onClick={() => set(v => !v)}
               >
-                {txt}
+                <span className="dot" />
+                <span>{label}</span>
               </button>
             ))}
           </div>
-        </div>
 
-        <div className="hud-buttons">
-          <button className={heat ? 'on' : ''} onClick={() => setHeat(h => !h)}>
-            {heat ? '◉ Heat' : '○ Heat'}
-          </button>
-          <button className={overlay ? 'on' : ''} onClick={() => setOverlay(o => !o)}>
-            {overlay ? '◉ Overlay' : '○ Overlay'}
-          </button>
-          <button
-            className={cinematic ? 'on' : ''}
-            onClick={() => setCinematic(c => !c)}
-          >
-            {cinematic ? '◉ Cinematic' : '○ Cinematic'}
-          </button>
-          <button className={fx ? 'on' : ''} onClick={() => setFx(f => !f)}>
-            {fx ? '◉ Film FX' : '○ Film FX'}
-          </button>
-        </div>
-      </section>
-
-      <div className="hud-credit">vibe coded by Darshan Nathani</div>
+          <div className="hud-foot">
+            <span>hold</span>
+            <kbd>K</kbd>
+            <span>for keys ·</span>
+            <kbd>W</kbd>
+            <span>to hide</span>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

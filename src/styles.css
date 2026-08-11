@@ -1,13 +1,24 @@
-/* ── Bopal Ambli Circle · dusk-editorial HUD ─────────────────────── */
+/* ── Vakil Bridge · floating-glass HUD ───────────────────────────────
+   One panel, centred at the foot of the frame, over a scene that fills
+   the screen. Everything reads as glass laid on the render: translucent,
+   blurred, lit along its rim — so the city stays the subject and the
+   controls sit on top of it rather than boxing it in. */
 :root {
-  --ink: #f4ead9;
-  --ink-dim: #b8a68d;
-  --panel: rgba(22, 16, 12, 0.72);
-  --line: rgba(244, 234, 217, 0.16);
-  --amber: #ffa04d;
-  --green: #4fd07a;
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --ink: #f4efe8;
+  --ink-2: rgba(244, 239, 232, 0.72);
+  --ink-3: rgba(244, 239, 232, 0.62);
+  --ink-4: rgba(244, 239, 232, 0.46);
+  --accent: #ffb067;
+  --on-accent: #241a12;
+  --green: #5ddba0;
+  /* The mock was drawn over a dark render; the real scene is a bright
+     daylight city half the time, and glass that reads beautifully at night
+     turns into an unreadable smear at noon. Enough body to hold text over
+     white concrete, still translucent enough to be glass. */
+  --glass: rgba(18, 15, 13, 0.68);
+  --glass-line: rgba(255, 255, 255, 0.13);
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'IBM Plex Mono', monospace;
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -15,7 +26,7 @@
 html, body, #root, .app {
   height: 100%;
   overflow: hidden;
-  background: #1a120c;
+  background: #0b0d12;
 }
 
 .app { position: relative; }
@@ -25,286 +36,432 @@ html, body, #root, .app {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 28px 32px;
   color: var(--ink);
+  font-family: var(--font-mono);
+  user-select: none;
 }
 
-/* title block */
-.hud-title { max-width: 460px; }
-.hud-local {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.22em;
-  color: var(--amber);
-  text-shadow: 0 1px 8px rgba(0,0,0,0.6);
-}
-.hud-title h1 {
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.02;
-  letter-spacing: -0.01em;
-  margin: 4px 0 6px;
-  text-shadow: 0 2px 18px rgba(0,0,0,0.55);
-}
-.hud-sub {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  color: var(--ink-dim);
-  text-shadow: 0 1px 8px rgba(0,0,0,0.6);
-}
-
-/* control panel — iOS 26 "Liquid Glass" */
-.hud-panel {
-  pointer-events: auto;
-  align-self: flex-start;
-  width: 264px;
-  position: relative;
-  isolation: isolate;
-  background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 42%),
-    var(--panel);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 22px;
-  padding: 16px 18px 18px;
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.28) inset,
-    0 0 0 1px rgba(255, 255, 255, 0.04) inset,
-    0 18px 50px -12px rgba(0, 0, 0, 0.65);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  font-family: var(--font-mono);
-}
-/* soft specular highlight sweeping the top edge */
-.hud-panel::before {
+/* A scrim across the top, so the corner type has something to sit on.
+   Without it the title lands on whatever the render happens to put there — a
+   white roof at noon — and disappears. A centred vignette does not help here:
+   the type is in the corners, which is exactly where a vignette is weakest.
+   Painted first, so everything else is over it. */
+.hud::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.5), transparent 40%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 210px;
   pointer-events: none;
-  opacity: 0.7;
+  background: linear-gradient(180deg,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.42) 34%,
+    rgba(0, 0, 0, 0.16) 68%,
+    rgba(0, 0, 0, 0) 100%);
 }
 
-.hud-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: var(--ink-dim);
+@keyframes hudIn {
+  from { opacity: 0; transform: translate(-50%, 18px) scale(0.985); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
-.hud-chip .dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--ink-dim);
-}
-.hud-chip.live { color: var(--green); }
-.hud-chip.live .dot {
-  background: var(--green);
-  box-shadow: 0 0 8px var(--green);
-  animation: pulse 2.4s ease-in-out infinite;
-}
-.hud-chip.simulated { color: var(--amber); }
-.hud-chip.simulated .dot { background: var(--amber); }
-
-@keyframes pulse {
+@keyframes pulseDot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
 
-.hud-stat label {
+/* ── title, top left ─────────────────────────────────────────────── */
+
+.hud-title {
+  position: absolute;
+  top: 34px;
+  left: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(52vw, 520px);
+}
+.hud-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+.hud-title h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(34px, 4.4vw, 54px);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: #fbf6ee;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 1px 30px rgba(0, 0, 0, 0.45);
+}
+.hud-sub {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+
+/* ── credit, top right ───────────────────────────────────────────── */
+
+.hud-credit {
+  position: absolute;
+  top: 38px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+.hud-credit::before {
+  content: '';
   display: block;
-  font-size: 10px;
+  width: 26px;
+  height: 1px;
+  background: rgba(244, 239, 232, 0.2);
+}
+
+/* ── the panel ───────────────────────────────────────────────────── */
+
+.hud-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  width: 440px;
+  max-width: 92vw;
+  pointer-events: auto;
+  animation: hudIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hud-panel {
+  position: relative;
+  padding: 11px 12px 10px;
+  border: 1px solid var(--glass-line);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 38%),
+    var(--glass);
+  backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  box-shadow:
+    0 22px 50px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* the rim: a brightened ring that only shows at the edges, plus a soft
+   inner glow. Together they read as a thick piece of glass rather than a
+   flat translucent rectangle. */
+.hud-panel::before,
+.hud-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  pointer-events: none;
+}
+.hud-panel::before {
+  backdrop-filter: brightness(1.1) saturate(1.4);
+  -webkit-backdrop-filter: brightness(1.1) saturate(1.4);
+  mask-image: radial-gradient(115% 150% at 50% 50%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 1) 100%);
+  -webkit-mask-image: radial-gradient(115% 150% at 50% 50%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 1) 100%);
+}
+.hud-panel::after {
+  box-shadow:
+    inset 0 0 12px 4px rgba(255, 255, 255, 0.07),
+    inset 1px 0 0 rgba(255, 255, 255, 0.1),
+    inset -1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+.hud-panel > * { position: relative; }
+
+/* status line: where the data is coming from, and what the sky is doing */
+.hud-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 1px 6px 9px;
+}
+.hud-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.hud-source .dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: pulseDot 2.6s ease-in-out infinite;
+}
+.hud-source.live .dot {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+.hud-source span {
+  font-size: 9px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--ink-dim);
-  margin-bottom: 6px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.hud-stat { position: relative; }
+.hud-sky {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+.hud-sky .cond { font-size: 11px; letter-spacing: 0.02em; color: var(--ink-2); }
+.hud-sky .temp { font-size: 12.5px; font-weight: 500; color: #fbf6ee; }
+
+.hud-rule {
+  height: 1px;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.13) 18%,
+    rgba(255, 255, 255, 0.13) 82%,
+    rgba(255, 255, 255, 0) 100%);
+}
+
+/* congestion + per-arm readout */
+.hud-readout { padding: 10px 6px 2px; }
+
+.hud-stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
 .hud-stat .val {
-  position: absolute; right: 0; top: 0;
-  font-size: 11px; color: var(--ink);
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #fbf6ee;
 }
 .bar {
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(244, 234, 217, 0.12);
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
   overflow: hidden;
 }
 .bar-fill {
   height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--green), var(--amber) 55%, #e0472f);
-  transition: width 1.2s ease;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--green), var(--accent) 55%, #ef3b2f);
+  transition: width 0.6s ease;
 }
 
-.hud-row {
+.hud-speed {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  gap: 10px;
+  padding-top: 7px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-4);
 }
-.hud-row .dim { color: var(--ink-dim); }
 
-/* per-arm live flow + queue lengths */
 .hud-arms {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding-top: 2px;
-  border-top: 1px solid var(--line);
+  gap: 5px;
+  padding-top: 9px;
 }
 .hud-arm {
   display: grid;
-  grid-template-columns: 74px 1fr auto;
+  grid-template-columns: 6.4em 1fr 4.8em;
   align-items: center;
   gap: 8px;
-  font-size: 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
 }
 .hud-arm .arm-name {
-  color: var(--ink-dim);
-  letter-spacing: 0.04em;
+  color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .hud-arm .arm-bar {
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(244, 234, 217, 0.12);
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
   overflow: hidden;
 }
 .hud-arm .arm-fill {
   height: 100%;
-  border-radius: 3px;
-  transition: width 0.6s ease, background 0.6s ease;
+  border-radius: 999px;
+  transition: width 0.5s ease, background 0.5s ease;
 }
 .hud-arm .arm-q {
-  color: var(--ink-dim);
-  font-size: 9.5px;
-  letter-spacing: 0.02em;
+  text-align: right;
+  color: var(--ink-4);
   white-space: nowrap;
 }
 
-input[type='range'] {
-  width: 100%;
-  accent-color: var(--amber);
-  cursor: pointer;
+/* weather: a segmented control with a thumb that slides between modes */
+.hud-seg-wrap { padding: 10px 0 0; }
+.hud-seg {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-
-.hud-weather label {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  margin-bottom: 6px;
+.hud-seg .thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: calc((100% - 6px) / var(--n));
+  left: calc(3px + var(--i) * (100% - 6px) / var(--n));
+  border-radius: 999px;
+  background: var(--thumb, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: left 340ms cubic-bezier(0.22, 1, 0.36, 1), background 340ms ease;
 }
-.hud-seg { display: flex; gap: 4px; }
 .hud-seg button {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.03em;
-  padding: 6px 2px;
-  color: var(--ink-dim);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.hud-seg button:hover { color: var(--ink); border-color: var(--ink-dim); }
-.hud-seg button.on {
-  color: #1a120c;
-  background: var(--amber);
-  border-color: var(--amber);
-}
-
-.hud-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.hud-buttons button {
-  flex: 1 1 calc(50% - 4px);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  padding: 8px 4px;
-  color: var(--ink-dim);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-.hud-buttons button:hover { color: var(--ink); border-color: var(--ink-dim); }
-.hud-buttons button.on {
-  color: #1a120c;
-  background: var(--amber);
-  border-color: var(--amber);
-}
-
-.hud-credit {
-  position: absolute;
-  right: 32px;
-  bottom: 28px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: rgba(244, 234, 217, 0.55);
-  text-shadow: 0 1px 8px rgba(0,0,0,0.6);
-}
-
-/* wallpaper mode (toggle with "W"): fade the controls,
-   keep the title as a wallpaper caption */
-.hud--wallpaper .hud-panel,
-.hud--wallpaper .hud-foot,
-.hud--wallpaper .hud-credit {
-  opacity: 0;
-  transform: translateY(-6px);
-  pointer-events: none;
-  transition: opacity 0.5s ease, transform 0.5s ease;
-}
-
-/* smooth the chrome fading back in */
-.hud-title, .hud-panel, .hud-foot, .hud-credit {
-  transition: opacity 0.5s ease, transform 0.5s ease;
-}
-
-/* keybindings hint + overlay */
-.keys-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
+  position: relative;
+  flex: 1 1 0;
+  padding: 7px 4px;
+  border: 0;
+  background: transparent;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.12em;
-  color: rgba(244, 234, 217, 0.45);
-  text-shadow: 0 1px 6px rgba(0,0,0,0.5);
-  pointer-events: none;
-  white-space: nowrap;
+  letter-spacing: 0.03em;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color 240ms ease;
+}
+.hud-seg button.on { color: #fbf6ee; }
+.hud-seg button.on.light { color: var(--on-accent); }
+
+/* layer toggles */
+.hud-toggles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding-top: 7px;
+}
+.hud-toggles button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background 260ms ease, color 260ms ease, border-color 260ms ease;
+}
+.hud-toggles button .dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(244, 239, 232, 0.32);
+  transition: background 260ms ease;
+}
+.hud-toggles button:hover { background: rgba(255, 255, 255, 0.09); color: var(--ink); }
+.hud-toggles button.on {
+  background: var(--accent);
+  border-color: rgba(0, 0, 0, 0.12);
+  color: var(--on-accent);
+}
+.hud-toggles button.on .dot { background: var(--on-accent); }
+
+/* footer */
+.hud-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-top: 9px;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-4);
 }
 
-kbd {
-  display: inline-block;
+/* the pill that brings the panel back */
+.hud-show {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(20, 18, 16, 0.5);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1;
-  padding: 3px 6px;
-  color: var(--ink);
-  background: rgba(244, 234, 217, 0.08);
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.hud-show:hover { background: rgba(30, 27, 24, 0.62); color: #fff; }
+.hud-show .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* wallpaper mode ("W"): the render alone, with the title as its caption */
+.hud--wallpaper .hud-dock,
+.hud--wallpaper .hud-credit {
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+}
+.hud--wallpaper .hud-credit { transform: translateY(-6px); }
+.hud-dock, .hud-credit, .hud-title { transition: opacity 0.5s ease, transform 0.5s ease; }
+
+/* ── keybindings overlay ─────────────────────────────────────────── */
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
 }
 
 .keys-overlay {
@@ -312,7 +469,7 @@ kbd {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(10, 7, 5, 0.55);
+  background: rgba(8, 10, 15, 0.55);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   z-index: 20;
@@ -328,20 +485,19 @@ kbd {
 .keys-panel {
   min-width: 320px;
   padding: 22px 26px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 24px;
+  backdrop-filter: blur(26px) saturate(1.5);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .keys-panel-title {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 9px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--amber);
+  color: var(--accent);
   margin-bottom: 16px;
 }
 
@@ -364,17 +520,24 @@ kbd {
 .keys-combo { display: flex; gap: 5px; }
 
 .keys-label {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-dim);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+}
+
+/* ── narrow viewports ────────────────────────────────────────────── */
+
+@media (max-width: 720px) {
+  .hud-title { top: 22px; left: 20px; }
+  .hud-credit { display: none; }
+  .hud-dock { width: 320px; bottom: 20px; }
+  .hud-toggles { grid-template-columns: repeat(2, 1fr); }
+  .hud-arm { grid-template-columns: 4.6em 1fr 4.2em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hud-chip.live .dot { animation: none; }
-  .bar-fill { transition: none; }
-  .hud--wallpaper .hud-title,
-  .hud--wallpaper .hud-panel,
-  .hud--wallpaper .hud-foot,
-  .hud--wallpaper .hud-credit { transition: opacity 0.2s ease; }
+  .hud-source .dot { animation: none; }
+  .hud-dock { animation: none; }
+  .bar-fill, .hud-arm .arm-fill, .hud-seg .thumb { transition: none; }
   .keys-overlay { animation: none; }
 }

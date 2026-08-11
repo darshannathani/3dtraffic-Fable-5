@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 
 const SHORTCUTS = [
   { keys: ['K'], label: 'Hold to show this panel' },
-  { keys: ['W'], label: 'Toggle wallpaper view' },
+  { keys: ['W'], label: 'Hide the panel · wallpaper view' },
   { keys: ['F'], label: 'Toggle fullscreen' },
   { keys: ['Drag'], label: 'Orbit camera' },
+  { keys: ['Right drag'], label: 'Pan across the city' },
   { keys: ['Scroll'], label: 'Zoom in / out' },
 ]
 
@@ -39,10 +40,6 @@ export default function Keybindings() {
 
   return (
     <>
-      <div className="keys-hint">
-        hold <kbd>K</kbd> for keybindings
-      </div>
-
       {open && (
         <div className="keys-overlay">
           <div className="keys-panel">
