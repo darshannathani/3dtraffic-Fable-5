@@ -51,9 +51,15 @@ Overpass will not serve a query the size of Ahmedabad, so the bake reads a
 local `.osm.pbf`:
 
 ```bash
-curl -O https://download.openstreetmap.fr/extracts/asia/india/gujarat.osm.pbf
-npm run bake -- --pbf gujarat.osm.pbf
+curl -L -O https://download.openstreetmap.fr/extracts/asia/india/gujarat.osm.pbf
+node scripts/build-osm.mjs --pbf gujarat.osm.pbf
 ```
+
+Call the script directly rather than through `npm run bake --`: some shells
+(PowerShell in particular) swallow the `--` separator, and npm then tries to
+read `--pbf` as one of its own config flags instead of passing it on. On
+Windows use `curl.exe`, since `curl` there is an alias for `Invoke-WebRequest`
+and does not understand `-O`.
 
 That writes two things:
 
@@ -65,7 +71,14 @@ That writes two things:
 
 Useful flags: `--bbox s,w,n,e` to bake a different area, `--focus lat,lon` to
 centre the scene on another junction, `--tile-size`, `--no-tiles`,
-`--no-region`. `npm run bake -- --help` lists them all.
+`--no-region`. `node scripts/build-osm.mjs --help` lists them all.
+
+The full city takes a few minutes. To check the pipeline works first, bake a
+small box around one junction — same command, seconds instead of minutes:
+
+```bash
+node scripts/build-osm.mjs --pbf gujarat.osm.pbf --bbox 23.01,72.46,23.04,72.50
+```
 
 **One junction, from Overpass** — `node scripts/fetch-osm.mjs`, unchanged
 apart from now emitting node ids too. Quicker when you only want a single
