@@ -94,9 +94,11 @@ function segSegDist(a, b, c, d) {
 
 const CELL = 25
 const key = (cx, cz) => `${cx},${cz}`
-const grid = new Map()
 
-for (const r of osm.roads) {
+/** Bucket every road segment into a uniform grid, for corridor queries. */
+function buildRoadGrid(roads) {
+  const grid = new Map()
+  for (const r of roads) {
   const half = halfOf(r)
   for (let i = 1; i < r.pts.length; i++) {
     const a = r.pts[i - 1], b = r.pts[i]
@@ -113,9 +115,11 @@ for (const r of osm.roads) {
       }
     }
   }
+  }
+  return grid
 }
 
-function nearbySegments(pts) {
+function nearbySegments(grid, pts) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const [x, z] of pts) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x)
@@ -140,8 +144,8 @@ function nearbySegments(pts) {
  * complexes. We instead measure how far the centreline actually runs *inside*
  * the polygon, plus catch the case of a road running along right over it.
  */
-function inRoadCorridor(pts, centroid) {
-  for (const seg of nearbySegments(pts)) {
+function inRoadCorridor(grid, pts, centroid) {
+  for (const seg of nearbySegments(grid, pts)) {
     // a road running lengthwise over the middle of the plot
     if (ptSegDist(centroid, seg.a, seg.b) < seg.half) return true
 
@@ -195,6 +199,7 @@ const projectLL = ([lon, lat]) => [
   -(lat - osm.origin.lat) * MPD_LAT,
 ]
 
+/** Hand-traced footprints, projected about the BUNDLED region's origin. */
 const customBuildings = custom.buildings.map(b => ({
   pts: b.ring.map(projectLL),
   height: b.height,
@@ -203,18 +208,18 @@ const customBuildings = custom.buildings.map(b => ({
 
 // ── build the final list ──────────────────────────────────────────────
 
-export const buildings = (() => {
+function selectBuildings(source, grid, keepR) {
   const out = []
   let culled = 0
-  for (const b of [...osm.buildings, ...customBuildings]) {
+  for (const b of source) {
     const pts = b.pts
     if (pts.length < 4) continue
     const c = centroidOf(pts)
     const distJC = Math.hypot(c[0], c[1])
-    if (distJC > KEEP_R) continue
+    if (distJC > keepR) continue
     const area = polygonArea(pts)
     if (area < 18) continue // mapping noise
-    if (inRoadCorridor(pts, c)) { culled++; continue }
+    if (inRoadCorridor(grid, pts, c)) { culled++; continue }
     const rnd = mulberry32(Math.round(c[0] * 73 + c[1] * 131) | 0)
     out.push({
       pts,
@@ -228,18 +233,13 @@ export const buildings = (() => {
   }
   out.culled = culled
   return out
-})()
-
-export const buildingStats = {
-  total: osm.buildings.length,
-  kept: buildings.length,
-  culled: buildings.culled,
 }
 
 // ── free-space queries, so scatter stops landing on roofs and tarmac ──
 
-const bGrid = new Map()
-for (const b of buildings) {
+function buildFootprintGrid(buildings) {
+  const bGrid = new Map()
+  for (const b of buildings) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const [x, z] of b.pts) {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x)
@@ -252,6 +252,8 @@ for (const b of buildings) {
       bGrid.get(k).push(b)
     }
   }
+  }
+  return bGrid
 }
 
 function distToPoly(p, pts) {
@@ -263,39 +265,80 @@ function distToPoly(p, pts) {
   return d
 }
 
-/** True if (x, z) sits on (or within `margin` of) any paved road. */
-export function onRoad(x, z, margin = 0) {
-  const p = [x, z]
-  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL)
-  for (let i = -1; i <= 1; i++) {
-    for (let j = -1; j <= 1; j++) {
-      const cell = grid.get(key(cx + i, cz + j))
-      if (!cell) continue
-      for (const s of cell) {
-        if (ptSegDist(p, s.a, s.b) < s.half + margin) return true
+/**
+ * Build a building index over one set of features.
+ *
+ * This used to run at module load over the single bundled region, which made
+ * `buildings`, the road grid and the footprint grid module-level singletons.
+ * Streaming needs one of these per resident tile set instead, rebuilt as tiles
+ * come and go — a 1 km view of the busiest part of Ahmedabad holds ~10,900
+ * footprints against the 934 the old scene had, and the corridor cull is
+ * O(buildings x nearby segments), so it cannot stay a load-time global.
+ *
+ * `keepR` bounds the result by distance from the scene origin. The bundled
+ * region wants that; a tiled world does not, because tiles already bound the
+ * area, so pass Infinity there.
+ */
+export function createBuildingIndex(
+  { roads = [], buildings: footprints = [] } = {},
+  { keepR = KEEP_R, extra = [] } = {},
+) {
+  const grid = buildRoadGrid(roads)
+  const buildings = selectBuildings([...footprints, ...extra], grid, keepR)
+  const bGrid = buildFootprintGrid(buildings)
+
+  /** True if (x, z) sits on (or within `margin` of) any paved road. */
+  const onRoad = (x, z, margin = 0) => {
+    const p = [x, z]
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL)
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const cell = grid.get(key(cx + i, cz + j))
+        if (!cell) continue
+        for (const seg of cell) {
+          if (ptSegDist(p, seg.a, seg.b) < seg.half + margin) return true
+        }
       }
     }
+    return false
   }
-  return false
-}
 
-/** True if (x, z) is inside (or within `margin` of) a building footprint. */
-export function onBuilding(x, z, margin = 0) {
-  const p = [x, z]
-  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL)
-  for (let i = -1; i <= 1; i++) {
-    for (let j = -1; j <= 1; j++) {
-      const cell = bGrid.get(key(cx + i, cz + j))
-      if (!cell) continue
-      for (const b of cell) {
-        if (distToPoly(p, b.pts) < margin) return true
+  /** True if (x, z) is inside (or within `margin` of) a building footprint. */
+  const onBuilding = (x, z, margin = 0) => {
+    const p = [x, z]
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL)
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const cell = bGrid.get(key(cx + i, cz + j))
+        if (!cell) continue
+        for (const b of cell) {
+          if (distToPoly(p, b.pts) < margin) return true
+        }
       }
     }
+    return false
   }
-  return false
+
+  return {
+    buildings,
+    onRoad,
+    onBuilding,
+    /** Somewhere you could actually plant a tree or stand a lamp post. */
+    pointClear: (x, z, margin = 2) => !onRoad(x, z, margin) && !onBuilding(x, z, margin),
+    stats: {
+      total: footprints.length,
+      kept: buildings.length,
+      culled: buildings.culled,
+    },
+  }
 }
 
-/** Somewhere you could actually plant a tree or stand a lamp post. */
-export function pointClear(x, z, margin = 2) {
-  return !onRoad(x, z, margin) && !onBuilding(x, z, margin)
-}
+// ── the bundled region, for everything not yet streaming ──────────────
+
+const region = createBuildingIndex(osm, { extra: customBuildings })
+
+export const buildings = region.buildings
+export const buildingStats = region.stats
+export const onRoad = region.onRoad
+export const onBuilding = region.onBuilding
+export const pointClear = region.pointClear
