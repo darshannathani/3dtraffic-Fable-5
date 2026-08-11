@@ -8,6 +8,7 @@ import { buildRoutes } from './sim/routes.js'
 import { TrafficSim } from './sim/traffic.js'
 import { useTomTomFlow } from './hooks/useTomTomFlow.js'
 import { useEnvironment } from './hooks/useEnvironment.js'
+import { WorldProvider } from './hooks/useWorld.jsx'
 
 import Lighting from './components/Lighting.jsx'
 import SkyClouds from './components/SkyClouds.jsx'
@@ -102,17 +103,22 @@ export default function App() {
           }
         />
         <Suspense fallback={null}>
-          <Lighting env={env} />
-          <SkyClouds env={env} />
-          <Nature env={env} />
-          <Roads env={env} />
-          <Buildings env={env} />
-          <StreetFurniture sim={sim} env={env} />
-          <Pedestrians />
-          <CongestionOverlay sim={sim} visible={overlay} />
-          <TrafficSystem sim={sim} env={env} heat={heat} />
-          {fx && <Effects env={env} cinematic={cinematic} />}
-          <CameraRig cinematic={cinematic} />
+          {/* The provider lives INSIDE the Canvas: react-three-fiber renders
+              with its own reconciler, and a context created outside the Canvas
+              does not reach components inside it. */}
+          <WorldProvider>
+            <Lighting env={env} />
+            <SkyClouds env={env} />
+            <Nature env={env} />
+            <Roads env={env} />
+            <Buildings env={env} />
+            <StreetFurniture sim={sim} env={env} />
+            <Pedestrians />
+            <CongestionOverlay sim={sim} visible={overlay} />
+            <TrafficSystem sim={sim} env={env} heat={heat} />
+            {fx && <Effects env={env} cinematic={cinematic} />}
+            <CameraRig cinematic={cinematic} />
+          </WorldProvider>
         </Suspense>
       </Canvas>
 

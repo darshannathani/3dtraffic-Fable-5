@@ -199,8 +199,14 @@ const projectLL = ([lon, lat]) => [
   -(lat - osm.origin.lat) * MPD_LAT,
 ]
 
-/** Hand-traced footprints, projected about the BUNDLED region's origin. */
-const customBuildings = custom.buildings.map(b => ({
+/**
+ * Hand-traced footprints, projected about the BUNDLED region's origin.
+ *
+ * These belong to that one projection, so they are only ever added to an index
+ * built over the bundled region — a streamed city is in the city frame and
+ * would put them somewhere in the Arabian Sea.
+ */
+export const customBuildings = custom.buildings.map(b => ({
   pts: b.ring.map(projectLL),
   height: b.height,
   name: b.name,
@@ -331,6 +337,20 @@ export function createBuildingIndex(
       culled: buildings.culled,
     },
   }
+}
+
+/**
+ * The index for one chunk of a world (see `sim/tiles.js`).
+ *
+ * The two cases differ in exactly two ways, and both belong here rather than
+ * in every component that needs an index: a streamed tile is already bounded
+ * by the tile itself, so `keepR` would cut a hole in the city; and the
+ * hand-traced footprints only exist in the bundled region's projection.
+ */
+export function createChunkIndex(features, { streaming = false } = {}) {
+  return streaming
+    ? createBuildingIndex(features, { keepR: Infinity })
+    : createBuildingIndex(features, { extra: customBuildings })
 }
 
 // ── the bundled region, for everything not yet streaming ──────────────

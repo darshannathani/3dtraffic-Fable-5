@@ -46,6 +46,9 @@ const EVICT_FACTOR = 1.4
  */
 export const NEAR_RADIUS = 500
 
+/** The single chunk key a non-streaming region reports. */
+export const REGION_CHUNK = 'region'
+
 const tileKey = (tx, tz) => `${tx},${tz}`
 
 /**
@@ -267,6 +270,56 @@ export class TileWorld {
   }
 
   /**
+   * The units of buildable geometry, and the features behind each.
+   *
+   * A renderer keys its layers on `chunks` and builds from `chunkFeatures`, so
+   * it never sees the merged city — one tile's worth of roads and footprints
+   * at a time, which is the only size the per-tile costs (corridor culling
+   * above all) stay affordable at. A chunk is a baked tile here and the whole
+   * region in `regionWorld`, so the same component works either way.
+   *
+   * Features come back in the scene frame AS IT IS NOW. A later `rebase()`
+   * does not invalidate geometry already built from them: the caller moves
+   * what it built by the shift `rebase` reported instead of rebuilding it.
+   *
+   * `roadHalo` adds the neighbouring tiles' roads WITHOUT their buildings.
+   * Anything that asks "is this spot paved?" needs it: a footprint is filed
+   * under the tile its centroid lands in, but the road that runs through it is
+   * split at the boundary, so the overlapping piece is often the next tile's.
+   * Without the halo those buildings survive the corridor cull and the road is
+   * drawn straight through them. Renderers want it OFF — the halo roads belong
+   * to the neighbour, and drawing them here would draw them twice.
+   */
+  get chunks() {
+    return this.residentTiles
+  }
+
+  chunkFeatures(key, { roadHalo = false } = {}) {
+    const tile = this.loaded.get(key)
+    if (!tile) return null
+    const [ox, oz] = this.origin
+    const shift = pts => pts.map(([x, z]) => [x - ox, z - oz])
+
+    const raw = [...(tile.roads ?? [])]
+    if (roadHalo) {
+      const [tx, tz] = key.split(',').map(Number)
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          if (!dx && !dz) continue
+          const neighbour = this.loaded.get(tileKey(tx + dx, tz + dz))
+          if (neighbour) raw.push(...(neighbour.roads ?? []))
+        }
+      }
+    }
+
+    return {
+      roads: raw.map(r => ({ ...r, pts: shift(r.pts) })),
+      buildings: (tile.buildings ?? []).map(b => ({ ...b, pts: shift(b.pts) })),
+      signals: tile.signals ?? [],
+    }
+  }
+
+  /**
    * The graph over only the roads within `radius` of a point.
    *
    * Vehicles are simulated in a band around the camera; everything beyond it
@@ -380,6 +433,11 @@ export function regionWorld(region) {
       return near
     },
     get residentTiles() { return [] },
+    // one chunk, holding the whole region: a renderer written against chunks
+    // works unchanged whether or not the city bake has been run
+    get chunks() { return [REGION_CHUNK] },
+    // one chunk has no neighbours, so there is no halo to add
+    chunkFeatures(key) { return key === REGION_CHUNK ? this.features : null },
     get stats() {
       return {
         tiles: 0,

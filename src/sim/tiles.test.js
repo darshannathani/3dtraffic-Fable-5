@@ -460,3 +460,81 @@ test('regionWorld offers the same near band', async () => {
   assert.equal(world.nearGraph(0, 0, 400), near, 'the region near graph should be cached')
   assert.ok(near.edges.length <= world.graph.edges.length)
 })
+
+// ── chunks: the unit a renderer builds geometry for ───────────────────
+
+test('a world hands out its chunks one at a time', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 900)
+
+  assert.deepEqual(world.chunks, world.residentTiles)
+  assert.ok(world.chunks.length > 1, 'a streamed world should have several chunks')
+
+  // every road and footprint is in exactly one chunk, and together the chunks
+  // are the merged feature set — no double counting, nothing dropped
+  let roads = 0
+  let buildings = 0
+  for (const key of world.chunks) {
+    const f = world.chunkFeatures(key)
+    roads += f.roads.length
+    buildings += f.buildings.length
+  }
+  assert.equal(roads, world.features.roads.length)
+  assert.equal(buildings, world.features.buildings.length)
+})
+
+test('chunk features come back in the scene frame, like everything else', async () => {
+  const world = await openTiles([500, 500])
+  await world.ensure(0, 0, 900)
+
+  for (const key of world.chunks) {
+    const chunk = world.chunkFeatures(key)
+    for (const r of chunk.roads) {
+      // the same road, found in the merged set, must sit at the same place
+      const merged = world.features.roads.find(m =>
+        m.name === r.name && m.pts.length === r.pts.length &&
+        Math.hypot(m.pts[0][0] - r.pts[0][0], m.pts[0][1] - r.pts[0][1]) < 1e-9)
+      assert.ok(merged, `a chunk road is not where the merged set has it`)
+      break
+    }
+  }
+})
+
+test('an unknown or evicted chunk has no features rather than throwing', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 900)
+  assert.equal(world.chunkFeatures('9999,9999'), null)
+})
+
+test('the road halo brings in the neighbours roads but not their buildings', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 3000)
+
+  // the trunk road spans five tile columns, so every tile along it has a
+  // neighbour carrying more of the same road
+  const key = world.chunks.find(k => {
+    const f = world.chunkFeatures(k)
+    return f.roads.some(r => r.name === 'Ring Road')
+  })
+  assert.ok(key, 'the trunk road is in no chunk')
+
+  const bare = world.chunkFeatures(key)
+  const haloed = world.chunkFeatures(key, { roadHalo: true })
+  assert.ok(haloed.roads.length > bare.roads.length, 'the halo added no roads')
+  assert.deepEqual(
+    haloed.buildings.map(b => b.name),
+    bare.buildings.map(b => b.name),
+    'the halo must not bring in the neighbours footprints — they would be drawn twice',
+  )
+})
+
+test('the region fallback is a single chunk holding everything', async () => {
+  const region = JSON.parse(readFileSync(join(dir, 'region.json'), 'utf8'))
+  const world = regionWorld(region)
+
+  assert.equal(world.chunks.length, 1)
+  const only = world.chunkFeatures(world.chunks[0])
+  assert.equal(only.roads.length, world.features.roads.length)
+  assert.equal(only.buildings.length, world.features.buildings.length)
+  assert.equal(world.chunkFeatures('nope'), null)
+})
