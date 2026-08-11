@@ -1,0 +1,6154 @@
+{
+ "origin": {
+  "lat": 23.025,
+  "lon": 72.57
+ },
+ "bbox": [
+  22.9,
+  72.42,
+  23.15,
+  72.72
+ ],
+ "tileSize": 1000,
+ "tiles": [
+  {
+   "tx": -7,
+   "tz": 4,
+   "file": "tiles/-7_4.json",
+   "roads": 102,
+   "buildings": 1
+  },
+  {
+   "tx": -8,
+   "tz": 4,
+   "file": "tiles/-8_4.json",
+   "roads": 94,
+   "buildings": 13
+  },
+  {
+   "tx": 7,
+   "tz": -5,
+   "file": "tiles/7_-5.json",
+   "roads": 174,
+   "buildings": 9
+  },
+  {
+   "tx": 7,
+   "tz": -4,
+   "file": "tiles/7_-4.json",
+   "roads": 222,
+   "buildings": 4
+  },
+  {
+   "tx": 6,
+   "tz": -4,
+   "file": "tiles/6_-4.json",
+   "roads": 137,
+   "buildings": 4
+  },
+  {
+   "tx": 5,
+   "tz": -4,
+   "file": "tiles/5_-4.json",
+   "roads": 118,
+   "buildings": 11
+  },
+  {
+   "tx": 5,
+   "tz": -3,
+   "file": "tiles/5_-3.json",
+   "roads": 80,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": -3,
+   "file": "tiles/4_-3.json",
+   "roads": 122,
+   "buildings": 12
+  },
+  {
+   "tx": 4,
+   "tz": -2,
+   "file": "tiles/4_-2.json",
+   "roads": 88,
+   "buildings": 2
+  },
+  {
+   "tx": 3,
+   "tz": -2,
+   "file": "tiles/3_-2.json",
+   "roads": 64,
+   "buildings": 4
+  },
+  {
+   "tx": 6,
+   "tz": 4,
+   "file": "tiles/6_4.json",
+   "roads": 219,
+   "buildings": 544
+  },
+  {
+   "tx": 11,
+   "tz": 10,
+   "file": "tiles/11_10.json",
+   "roads": 14,
+   "buildings": 1
+  },
+  {
+   "tx": 12,
+   "tz": 10,
+   "file": "tiles/12_10.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 11,
+   "file": "tiles/12_11.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 11,
+   "file": "tiles/13_11.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 12,
+   "file": "tiles/13_12.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 12,
+   "file": "tiles/14_12.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 13,
+   "file": "tiles/14_13.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 0,
+   "file": "tiles/7_0.json",
+   "roads": 166,
+   "buildings": 654
+  },
+  {
+   "tx": 6,
+   "tz": 0,
+   "file": "tiles/6_0.json",
+   "roads": 142,
+   "buildings": 193
+  },
+  {
+   "tx": 9,
+   "tz": -7,
+   "file": "tiles/9_-7.json",
+   "roads": 94,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": -7,
+   "file": "tiles/8_-7.json",
+   "roads": 314,
+   "buildings": 4
+  },
+  {
+   "tx": 8,
+   "tz": -6,
+   "file": "tiles/8_-6.json",
+   "roads": 210,
+   "buildings": 4
+  },
+  {
+   "tx": -1,
+   "tz": 5,
+   "file": "tiles/-1_5.json",
+   "roads": 23,
+   "buildings": 2
+  },
+  {
+   "tx": -1,
+   "tz": 4,
+   "file": "tiles/-1_4.json",
+   "roads": 31,
+   "buildings": 2
+  },
+  {
+   "tx": -1,
+   "tz": 3,
+   "file": "tiles/-1_3.json",
+   "roads": 34,
+   "buildings": 117
+  },
+  {
+   "tx": 0,
+   "tz": 3,
+   "file": "tiles/0_3.json",
+   "roads": 76,
+   "buildings": 40
+  },
+  {
+   "tx": 8,
+   "tz": 0,
+   "file": "tiles/8_0.json",
+   "roads": 96,
+   "buildings": 258
+  },
+  {
+   "tx": 7,
+   "tz": 4,
+   "file": "tiles/7_4.json",
+   "roads": 172,
+   "buildings": 305
+  },
+  {
+   "tx": 7,
+   "tz": 5,
+   "file": "tiles/7_5.json",
+   "roads": 81,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": 5,
+   "file": "tiles/8_5.json",
+   "roads": 35,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 6,
+   "file": "tiles/9_6.json",
+   "roads": 39,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 6,
+   "file": "tiles/10_6.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 7,
+   "file": "tiles/10_7.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": 5,
+   "file": "tiles/3_5.json",
+   "roads": 329,
+   "buildings": 23
+  },
+  {
+   "tx": 2,
+   "tz": 5,
+   "file": "tiles/2_5.json",
+   "roads": 262,
+   "buildings": 4
+  },
+  {
+   "tx": -4,
+   "tz": 3,
+   "file": "tiles/-4_3.json",
+   "roads": 204,
+   "buildings": 326
+  },
+  {
+   "tx": -4,
+   "tz": 4,
+   "file": "tiles/-4_4.json",
+   "roads": 27,
+   "buildings": 13
+  },
+  {
+   "tx": -3,
+   "tz": 4,
+   "file": "tiles/-3_4.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 13,
+   "file": "tiles/-16_13.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 13,
+   "file": "tiles/-15_13.json",
+   "roads": 32,
+   "buildings": 1
+  },
+  {
+   "tx": -15,
+   "tz": 12,
+   "file": "tiles/-15_12.json",
+   "roads": 61,
+   "buildings": 64
+  },
+  {
+   "tx": -14,
+   "tz": 12,
+   "file": "tiles/-14_12.json",
+   "roads": 54,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 11,
+   "file": "tiles/-14_11.json",
+   "roads": 48,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 11,
+   "file": "tiles/-13_11.json",
+   "roads": 29,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 10,
+   "file": "tiles/-13_10.json",
+   "roads": 76,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 6,
+   "file": "tiles/-10_6.json",
+   "roads": 34,
+   "buildings": 2
+  },
+  {
+   "tx": -10,
+   "tz": 7,
+   "file": "tiles/-10_7.json",
+   "roads": 44,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 5,
+   "file": "tiles/-3_5.json",
+   "roads": 18,
+   "buildings": 1
+  },
+  {
+   "tx": -2,
+   "tz": 5,
+   "file": "tiles/-2_5.json",
+   "roads": 24,
+   "buildings": 7
+  },
+  {
+   "tx": 0,
+   "tz": 5,
+   "file": "tiles/0_5.json",
+   "roads": 93,
+   "buildings": 9
+  },
+  {
+   "tx": 1,
+   "tz": 5,
+   "file": "tiles/1_5.json",
+   "roads": 108,
+   "buildings": 1
+  },
+  {
+   "tx": 4,
+   "tz": 5,
+   "file": "tiles/4_5.json",
+   "roads": 375,
+   "buildings": 34
+  },
+  {
+   "tx": 4,
+   "tz": 4,
+   "file": "tiles/4_4.json",
+   "roads": 339,
+   "buildings": 12
+  },
+  {
+   "tx": 5,
+   "tz": 4,
+   "file": "tiles/5_4.json",
+   "roads": 269,
+   "buildings": 277
+  },
+  {
+   "tx": 6,
+   "tz": 3,
+   "file": "tiles/6_3.json",
+   "roads": 172,
+   "buildings": 751
+  },
+  {
+   "tx": 6,
+   "tz": 2,
+   "file": "tiles/6_2.json",
+   "roads": 193,
+   "buildings": 1241
+  },
+  {
+   "tx": 1,
+   "tz": -14,
+   "file": "tiles/1_-14.json",
+   "roads": 21,
+   "buildings": 23
+  },
+  {
+   "tx": 1,
+   "tz": -13,
+   "file": "tiles/1_-13.json",
+   "roads": 90,
+   "buildings": 1
+  },
+  {
+   "tx": 1,
+   "tz": -12,
+   "file": "tiles/1_-12.json",
+   "roads": 81,
+   "buildings": 19
+  },
+  {
+   "tx": 6,
+   "tz": -2,
+   "file": "tiles/6_-2.json",
+   "roads": 304,
+   "buildings": 1071
+  },
+  {
+   "tx": 6,
+   "tz": -3,
+   "file": "tiles/6_-3.json",
+   "roads": 177,
+   "buildings": 1
+  },
+  {
+   "tx": 3,
+   "tz": 2,
+   "file": "tiles/3_2.json",
+   "roads": 107,
+   "buildings": 554
+  },
+  {
+   "tx": 4,
+   "tz": 2,
+   "file": "tiles/4_2.json",
+   "roads": 126,
+   "buildings": 250
+  },
+  {
+   "tx": 3,
+   "tz": 3,
+   "file": "tiles/3_3.json",
+   "roads": 170,
+   "buildings": 1585
+  },
+  {
+   "tx": 1,
+   "tz": 3,
+   "file": "tiles/1_3.json",
+   "roads": 120,
+   "buildings": 4
+  },
+  {
+   "tx": 1,
+   "tz": 4,
+   "file": "tiles/1_4.json",
+   "roads": 99,
+   "buildings": 3
+  },
+  {
+   "tx": 0,
+   "tz": 1,
+   "file": "tiles/0_1.json",
+   "roads": 83,
+   "buildings": 26
+  },
+  {
+   "tx": 3,
+   "tz": -1,
+   "file": "tiles/3_-1.json",
+   "roads": 104,
+   "buildings": 124
+  },
+  {
+   "tx": 2,
+   "tz": -1,
+   "file": "tiles/2_-1.json",
+   "roads": 163,
+   "buildings": 166
+  },
+  {
+   "tx": 1,
+   "tz": -1,
+   "file": "tiles/1_-1.json",
+   "roads": 187,
+   "buildings": 188
+  },
+  {
+   "tx": 0,
+   "tz": -1,
+   "file": "tiles/0_-1.json",
+   "roads": 151,
+   "buildings": 272
+  },
+  {
+   "tx": 0,
+   "tz": 0,
+   "file": "tiles/0_0.json",
+   "roads": 141,
+   "buildings": 61
+  },
+  {
+   "tx": 1,
+   "tz": -7,
+   "file": "tiles/1_-7.json",
+   "roads": 115,
+   "buildings": 74
+  },
+  {
+   "tx": 1,
+   "tz": -6,
+   "file": "tiles/1_-6.json",
+   "roads": 36,
+   "buildings": 120
+  },
+  {
+   "tx": 1,
+   "tz": -5,
+   "file": "tiles/1_-5.json",
+   "roads": 107,
+   "buildings": 492
+  },
+  {
+   "tx": 0,
+   "tz": -2,
+   "file": "tiles/0_-2.json",
+   "roads": 133,
+   "buildings": 286
+  },
+  {
+   "tx": -1,
+   "tz": 1,
+   "file": "tiles/-1_1.json",
+   "roads": 211,
+   "buildings": 171
+  },
+  {
+   "tx": -1,
+   "tz": -2,
+   "file": "tiles/-1_-2.json",
+   "roads": 159,
+   "buildings": 847
+  },
+  {
+   "tx": -1,
+   "tz": -1,
+   "file": "tiles/-1_-1.json",
+   "roads": 151,
+   "buildings": 548
+  },
+  {
+   "tx": -6,
+   "tz": -3,
+   "file": "tiles/-6_-3.json",
+   "roads": 115,
+   "buildings": 583
+  },
+  {
+   "tx": -3,
+   "tz": -14,
+   "file": "tiles/-3_-14.json",
+   "roads": 58,
+   "buildings": 4
+  },
+  {
+   "tx": 6,
+   "tz": -13,
+   "file": "tiles/6_-13.json",
+   "roads": 51,
+   "buildings": 92
+  },
+  {
+   "tx": 6,
+   "tz": -8,
+   "file": "tiles/6_-8.json",
+   "roads": 51,
+   "buildings": 4
+  },
+  {
+   "tx": 6,
+   "tz": -7,
+   "file": "tiles/6_-7.json",
+   "roads": 159,
+   "buildings": 36
+  },
+  {
+   "tx": 6,
+   "tz": -9,
+   "file": "tiles/6_-9.json",
+   "roads": 151,
+   "buildings": 124
+  },
+  {
+   "tx": 6,
+   "tz": -10,
+   "file": "tiles/6_-10.json",
+   "roads": 58,
+   "buildings": 107
+  },
+  {
+   "tx": 6,
+   "tz": -12,
+   "file": "tiles/6_-12.json",
+   "roads": 28,
+   "buildings": 65
+  },
+  {
+   "tx": 6,
+   "tz": -11,
+   "file": "tiles/6_-11.json",
+   "roads": 41,
+   "buildings": 143
+  },
+  {
+   "tx": 2,
+   "tz": -9,
+   "file": "tiles/2_-9.json",
+   "roads": 265,
+   "buildings": 369
+  },
+  {
+   "tx": 2,
+   "tz": -10,
+   "file": "tiles/2_-10.json",
+   "roads": 192,
+   "buildings": 525
+  },
+  {
+   "tx": 3,
+   "tz": -10,
+   "file": "tiles/3_-10.json",
+   "roads": 183,
+   "buildings": 532
+  },
+  {
+   "tx": 4,
+   "tz": -11,
+   "file": "tiles/4_-11.json",
+   "roads": 67,
+   "buildings": 258
+  },
+  {
+   "tx": 5,
+   "tz": -12,
+   "file": "tiles/5_-12.json",
+   "roads": 41,
+   "buildings": 216
+  },
+  {
+   "tx": 5,
+   "tz": -11,
+   "file": "tiles/5_-11.json",
+   "roads": 71,
+   "buildings": 271
+  },
+  {
+   "tx": -16,
+   "tz": 4,
+   "file": "tiles/-16_4.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 4,
+   "file": "tiles/-15_4.json",
+   "roads": 14,
+   "buildings": 30
+  },
+  {
+   "tx": -14,
+   "tz": 4,
+   "file": "tiles/-14_4.json",
+   "roads": 40,
+   "buildings": 27
+  },
+  {
+   "tx": -13,
+   "tz": 4,
+   "file": "tiles/-13_4.json",
+   "roads": 23,
+   "buildings": 20
+  },
+  {
+   "tx": 1,
+   "tz": -9,
+   "file": "tiles/1_-9.json",
+   "roads": 212,
+   "buildings": 55
+  },
+  {
+   "tx": 6,
+   "tz": -14,
+   "file": "tiles/6_-14.json",
+   "roads": 63,
+   "buildings": 126
+  },
+  {
+   "tx": -1,
+   "tz": -5,
+   "file": "tiles/-1_-5.json",
+   "roads": 187,
+   "buildings": 1398
+  },
+  {
+   "tx": -2,
+   "tz": -6,
+   "file": "tiles/-2_-6.json",
+   "roads": 215,
+   "buildings": 172
+  },
+  {
+   "tx": -1,
+   "tz": -6,
+   "file": "tiles/-1_-6.json",
+   "roads": 190,
+   "buildings": 169
+  },
+  {
+   "tx": 0,
+   "tz": -5,
+   "file": "tiles/0_-5.json",
+   "roads": 114,
+   "buildings": 787
+  },
+  {
+   "tx": -1,
+   "tz": -7,
+   "file": "tiles/-1_-7.json",
+   "roads": 269,
+   "buildings": 307
+  },
+  {
+   "tx": -2,
+   "tz": -3,
+   "file": "tiles/-2_-3.json",
+   "roads": 258,
+   "buildings": 210
+  },
+  {
+   "tx": -2,
+   "tz": -4,
+   "file": "tiles/-2_-4.json",
+   "roads": 187,
+   "buildings": 169
+  },
+  {
+   "tx": 0,
+   "tz": -7,
+   "file": "tiles/0_-7.json",
+   "roads": 140,
+   "buildings": 136
+  },
+  {
+   "tx": 0,
+   "tz": -6,
+   "file": "tiles/0_-6.json",
+   "roads": 170,
+   "buildings": 407
+  },
+  {
+   "tx": -3,
+   "tz": -6,
+   "file": "tiles/-3_-6.json",
+   "roads": 212,
+   "buildings": 96
+  },
+  {
+   "tx": -5,
+   "tz": -5,
+   "file": "tiles/-5_-5.json",
+   "roads": 207,
+   "buildings": 432
+  },
+  {
+   "tx": -4,
+   "tz": -4,
+   "file": "tiles/-4_-4.json",
+   "roads": 161,
+   "buildings": 910
+  },
+  {
+   "tx": -4,
+   "tz": -5,
+   "file": "tiles/-4_-5.json",
+   "roads": 291,
+   "buildings": 44
+  },
+  {
+   "tx": -4,
+   "tz": -6,
+   "file": "tiles/-4_-6.json",
+   "roads": 231,
+   "buildings": 37
+  },
+  {
+   "tx": -3,
+   "tz": -5,
+   "file": "tiles/-3_-5.json",
+   "roads": 248,
+   "buildings": 148
+  },
+  {
+   "tx": -3,
+   "tz": -4,
+   "file": "tiles/-3_-4.json",
+   "roads": 198,
+   "buildings": 202
+  },
+  {
+   "tx": 2,
+   "tz": -7,
+   "file": "tiles/2_-7.json",
+   "roads": 181,
+   "buildings": 862
+  },
+  {
+   "tx": 2,
+   "tz": -6,
+   "file": "tiles/2_-6.json",
+   "roads": 59,
+   "buildings": 584
+  },
+  {
+   "tx": 1,
+   "tz": -11,
+   "file": "tiles/1_-11.json",
+   "roads": 218,
+   "buildings": 187
+  },
+  {
+   "tx": 1,
+   "tz": -10,
+   "file": "tiles/1_-10.json",
+   "roads": 320,
+   "buildings": 709
+  },
+  {
+   "tx": 0,
+   "tz": -10,
+   "file": "tiles/0_-10.json",
+   "roads": 298,
+   "buildings": 107
+  },
+  {
+   "tx": -1,
+   "tz": -10,
+   "file": "tiles/-1_-10.json",
+   "roads": 220,
+   "buildings": 523
+  },
+  {
+   "tx": -1,
+   "tz": -9,
+   "file": "tiles/-1_-9.json",
+   "roads": 60,
+   "buildings": 3
+  },
+  {
+   "tx": 0,
+   "tz": -9,
+   "file": "tiles/0_-9.json",
+   "roads": 177,
+   "buildings": 3
+  },
+  {
+   "tx": 1,
+   "tz": -8,
+   "file": "tiles/1_-8.json",
+   "roads": 164,
+   "buildings": 197
+  },
+  {
+   "tx": 2,
+   "tz": -8,
+   "file": "tiles/2_-8.json",
+   "roads": 185,
+   "buildings": 862
+  },
+  {
+   "tx": -1,
+   "tz": -11,
+   "file": "tiles/-1_-11.json",
+   "roads": 202,
+   "buildings": 60
+  },
+  {
+   "tx": -2,
+   "tz": -11,
+   "file": "tiles/-2_-11.json",
+   "roads": 93,
+   "buildings": 100
+  },
+  {
+   "tx": -2,
+   "tz": -12,
+   "file": "tiles/-2_-12.json",
+   "roads": 27,
+   "buildings": 16
+  },
+  {
+   "tx": -3,
+   "tz": -12,
+   "file": "tiles/-3_-12.json",
+   "roads": 96,
+   "buildings": 36
+  },
+  {
+   "tx": 0,
+   "tz": 2,
+   "file": "tiles/0_2.json",
+   "roads": 36,
+   "buildings": 193
+  },
+  {
+   "tx": 2,
+   "tz": 2,
+   "file": "tiles/2_2.json",
+   "roads": 183,
+   "buildings": 705
+  },
+  {
+   "tx": 2,
+   "tz": 0,
+   "file": "tiles/2_0.json",
+   "roads": 212,
+   "buildings": 1109
+  },
+  {
+   "tx": 2,
+   "tz": 1,
+   "file": "tiles/2_1.json",
+   "roads": 136,
+   "buildings": 470
+  },
+  {
+   "tx": -2,
+   "tz": 1,
+   "file": "tiles/-2_1.json",
+   "roads": 148,
+   "buildings": 597
+  },
+  {
+   "tx": -3,
+   "tz": 1,
+   "file": "tiles/-3_1.json",
+   "roads": 208,
+   "buildings": 675
+  },
+  {
+   "tx": -3,
+   "tz": 2,
+   "file": "tiles/-3_2.json",
+   "roads": 239,
+   "buildings": 199
+  },
+  {
+   "tx": -1,
+   "tz": 2,
+   "file": "tiles/-1_2.json",
+   "roads": 155,
+   "buildings": 603
+  },
+  {
+   "tx": -2,
+   "tz": 2,
+   "file": "tiles/-2_2.json",
+   "roads": 197,
+   "buildings": 122
+  },
+  {
+   "tx": 5,
+   "tz": -2,
+   "file": "tiles/5_-2.json",
+   "roads": 142,
+   "buildings": 173
+  },
+  {
+   "tx": -7,
+   "tz": -1,
+   "file": "tiles/-7_-1.json",
+   "roads": 133,
+   "buildings": 372
+  },
+  {
+   "tx": -8,
+   "tz": -1,
+   "file": "tiles/-8_-1.json",
+   "roads": 63,
+   "buildings": 219
+  },
+  {
+   "tx": -9,
+   "tz": -1,
+   "file": "tiles/-9_-1.json",
+   "roads": 57,
+   "buildings": 248
+  },
+  {
+   "tx": -10,
+   "tz": -1,
+   "file": "tiles/-10_-1.json",
+   "roads": 188,
+   "buildings": 784
+  },
+  {
+   "tx": -2,
+   "tz": -1,
+   "file": "tiles/-2_-1.json",
+   "roads": 134,
+   "buildings": 290
+  },
+  {
+   "tx": -3,
+   "tz": -2,
+   "file": "tiles/-3_-2.json",
+   "roads": 87,
+   "buildings": 285
+  },
+  {
+   "tx": 5,
+   "tz": -6,
+   "file": "tiles/5_-6.json",
+   "roads": 113,
+   "buildings": 22
+  },
+  {
+   "tx": -1,
+   "tz": 0,
+   "file": "tiles/-1_0.json",
+   "roads": 138,
+   "buildings": 469
+  },
+  {
+   "tx": -3,
+   "tz": -3,
+   "file": "tiles/-3_-3.json",
+   "roads": 107,
+   "buildings": 572
+  },
+  {
+   "tx": 2,
+   "tz": -2,
+   "file": "tiles/2_-2.json",
+   "roads": 158,
+   "buildings": 65
+  },
+  {
+   "tx": -2,
+   "tz": 0,
+   "file": "tiles/-2_0.json",
+   "roads": 178,
+   "buildings": 454
+  },
+  {
+   "tx": -5,
+   "tz": -2,
+   "file": "tiles/-5_-2.json",
+   "roads": 152,
+   "buildings": 968
+  },
+  {
+   "tx": -5,
+   "tz": -3,
+   "file": "tiles/-5_-3.json",
+   "roads": 117,
+   "buildings": 698
+  },
+  {
+   "tx": -4,
+   "tz": -2,
+   "file": "tiles/-4_-2.json",
+   "roads": 103,
+   "buildings": 418
+  },
+  {
+   "tx": -4,
+   "tz": -1,
+   "file": "tiles/-4_-1.json",
+   "roads": 160,
+   "buildings": 212
+  },
+  {
+   "tx": -4,
+   "tz": 0,
+   "file": "tiles/-4_0.json",
+   "roads": 207,
+   "buildings": 105
+  },
+  {
+   "tx": -6,
+   "tz": -2,
+   "file": "tiles/-6_-2.json",
+   "roads": 164,
+   "buildings": 736
+  },
+  {
+   "tx": -6,
+   "tz": -1,
+   "file": "tiles/-6_-1.json",
+   "roads": 146,
+   "buildings": 742
+  },
+  {
+   "tx": -5,
+   "tz": -1,
+   "file": "tiles/-5_-1.json",
+   "roads": 241,
+   "buildings": 1038
+  },
+  {
+   "tx": -5,
+   "tz": -4,
+   "file": "tiles/-5_-4.json",
+   "roads": 168,
+   "buildings": 1013
+  },
+  {
+   "tx": -4,
+   "tz": -3,
+   "file": "tiles/-4_-3.json",
+   "roads": 159,
+   "buildings": 879
+  },
+  {
+   "tx": -6,
+   "tz": -4,
+   "file": "tiles/-6_-4.json",
+   "roads": 129,
+   "buildings": 626
+  },
+  {
+   "tx": -6,
+   "tz": 1,
+   "file": "tiles/-6_1.json",
+   "roads": 265,
+   "buildings": 1159
+  },
+  {
+   "tx": -5,
+   "tz": 1,
+   "file": "tiles/-5_1.json",
+   "roads": 376,
+   "buildings": 1329
+  },
+  {
+   "tx": -5,
+   "tz": 0,
+   "file": "tiles/-5_0.json",
+   "roads": 220,
+   "buildings": 1185
+  },
+  {
+   "tx": -3,
+   "tz": 0,
+   "file": "tiles/-3_0.json",
+   "roads": 178,
+   "buildings": 184
+  },
+  {
+   "tx": -4,
+   "tz": 1,
+   "file": "tiles/-4_1.json",
+   "roads": 158,
+   "buildings": 1210
+  },
+  {
+   "tx": -6,
+   "tz": 0,
+   "file": "tiles/-6_0.json",
+   "roads": 151,
+   "buildings": 878
+  },
+  {
+   "tx": -3,
+   "tz": -1,
+   "file": "tiles/-3_-1.json",
+   "roads": 167,
+   "buildings": 195
+  },
+  {
+   "tx": -7,
+   "tz": -2,
+   "file": "tiles/-7_-2.json",
+   "roads": 74,
+   "buildings": 308
+  },
+  {
+   "tx": -7,
+   "tz": -3,
+   "file": "tiles/-7_-3.json",
+   "roads": 123,
+   "buildings": 661
+  },
+  {
+   "tx": -8,
+   "tz": -3,
+   "file": "tiles/-8_-3.json",
+   "roads": 81,
+   "buildings": 465
+  },
+  {
+   "tx": -15,
+   "tz": -7,
+   "file": "tiles/-15_-7.json",
+   "roads": 40,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -7,
+   "file": "tiles/-16_-7.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -8,
+   "file": "tiles/-16_-8.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 1,
+   "tz": 0,
+   "file": "tiles/1_0.json",
+   "roads": 200,
+   "buildings": 162
+  },
+  {
+   "tx": 1,
+   "tz": 1,
+   "file": "tiles/1_1.json",
+   "roads": 142,
+   "buildings": 124
+  },
+  {
+   "tx": 1,
+   "tz": -2,
+   "file": "tiles/1_-2.json",
+   "roads": 157,
+   "buildings": 84
+  },
+  {
+   "tx": 3,
+   "tz": -3,
+   "file": "tiles/3_-3.json",
+   "roads": 169,
+   "buildings": 30
+  },
+  {
+   "tx": 2,
+   "tz": -3,
+   "file": "tiles/2_-3.json",
+   "roads": 114,
+   "buildings": 57
+  },
+  {
+   "tx": -10,
+   "tz": -4,
+   "file": "tiles/-10_-4.json",
+   "roads": 92,
+   "buildings": 34
+  },
+  {
+   "tx": -10,
+   "tz": -3,
+   "file": "tiles/-10_-3.json",
+   "roads": 64,
+   "buildings": 64
+  },
+  {
+   "tx": -11,
+   "tz": -3,
+   "file": "tiles/-11_-3.json",
+   "roads": 56,
+   "buildings": 88
+  },
+  {
+   "tx": -12,
+   "tz": -3,
+   "file": "tiles/-12_-3.json",
+   "roads": 51,
+   "buildings": 33
+  },
+  {
+   "tx": -12,
+   "tz": -2,
+   "file": "tiles/-12_-2.json",
+   "roads": 165,
+   "buildings": 600
+  },
+  {
+   "tx": 2,
+   "tz": -4,
+   "file": "tiles/2_-4.json",
+   "roads": 148,
+   "buildings": 165
+  },
+  {
+   "tx": 2,
+   "tz": -5,
+   "file": "tiles/2_-5.json",
+   "roads": 47,
+   "buildings": 93
+  },
+  {
+   "tx": -7,
+   "tz": 0,
+   "file": "tiles/-7_0.json",
+   "roads": 145,
+   "buildings": 467
+  },
+  {
+   "tx": -7,
+   "tz": 1,
+   "file": "tiles/-7_1.json",
+   "roads": 150,
+   "buildings": 625
+  },
+  {
+   "tx": -7,
+   "tz": 2,
+   "file": "tiles/-7_2.json",
+   "roads": 228,
+   "buildings": 272
+  },
+  {
+   "tx": -5,
+   "tz": -7,
+   "file": "tiles/-5_-7.json",
+   "roads": 104,
+   "buildings": 353
+  },
+  {
+   "tx": -4,
+   "tz": -7,
+   "file": "tiles/-4_-7.json",
+   "roads": 196,
+   "buildings": 248
+  },
+  {
+   "tx": 0,
+   "tz": -4,
+   "file": "tiles/0_-4.json",
+   "roads": 84,
+   "buildings": 62
+  },
+  {
+   "tx": 7,
+   "tz": -7,
+   "file": "tiles/7_-7.json",
+   "roads": 171,
+   "buildings": 1
+  },
+  {
+   "tx": -2,
+   "tz": -2,
+   "file": "tiles/-2_-2.json",
+   "roads": 135,
+   "buildings": 573
+  },
+  {
+   "tx": -4,
+   "tz": 2,
+   "file": "tiles/-4_2.json",
+   "roads": 337,
+   "buildings": 1711
+  },
+  {
+   "tx": -5,
+   "tz": 2,
+   "file": "tiles/-5_2.json",
+   "roads": 381,
+   "buildings": 2167
+  },
+  {
+   "tx": -6,
+   "tz": 3,
+   "file": "tiles/-6_3.json",
+   "roads": 305,
+   "buildings": 432
+  },
+  {
+   "tx": -6,
+   "tz": 4,
+   "file": "tiles/-6_4.json",
+   "roads": 334,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 4,
+   "file": "tiles/-5_4.json",
+   "roads": 157,
+   "buildings": 6
+  },
+  {
+   "tx": -5,
+   "tz": 3,
+   "file": "tiles/-5_3.json",
+   "roads": 274,
+   "buildings": 242
+  },
+  {
+   "tx": 3,
+   "tz": 0,
+   "file": "tiles/3_0.json",
+   "roads": 85,
+   "buildings": 49
+  },
+  {
+   "tx": 3,
+   "tz": 1,
+   "file": "tiles/3_1.json",
+   "roads": 84,
+   "buildings": 26
+  },
+  {
+   "tx": 4,
+   "tz": 1,
+   "file": "tiles/4_1.json",
+   "roads": 78,
+   "buildings": 54
+  },
+  {
+   "tx": 4,
+   "tz": 0,
+   "file": "tiles/4_0.json",
+   "roads": 97,
+   "buildings": 87
+  },
+  {
+   "tx": 5,
+   "tz": 0,
+   "file": "tiles/5_0.json",
+   "roads": 118,
+   "buildings": 10
+  },
+  {
+   "tx": 5,
+   "tz": 1,
+   "file": "tiles/5_1.json",
+   "roads": 93,
+   "buildings": 375
+  },
+  {
+   "tx": 6,
+   "tz": 1,
+   "file": "tiles/6_1.json",
+   "roads": 121,
+   "buildings": 432
+  },
+  {
+   "tx": 4,
+   "tz": 3,
+   "file": "tiles/4_3.json",
+   "roads": 173,
+   "buildings": 345
+  },
+  {
+   "tx": 5,
+   "tz": 3,
+   "file": "tiles/5_3.json",
+   "roads": 162,
+   "buildings": 1009
+  },
+  {
+   "tx": 7,
+   "tz": 6,
+   "file": "tiles/7_6.json",
+   "roads": 37,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": 6,
+   "file": "tiles/8_6.json",
+   "roads": 45,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": -8,
+   "file": "tiles/10_-8.json",
+   "roads": 52,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": -8,
+   "file": "tiles/9_-8.json",
+   "roads": 196,
+   "buildings": 212
+  },
+  {
+   "tx": 8,
+   "tz": -8,
+   "file": "tiles/8_-8.json",
+   "roads": 227,
+   "buildings": 109
+  },
+  {
+   "tx": -12,
+   "tz": 8,
+   "file": "tiles/-12_8.json",
+   "roads": 14,
+   "buildings": 1
+  },
+  {
+   "tx": -16,
+   "tz": 7,
+   "file": "tiles/-16_7.json",
+   "roads": 12,
+   "buildings": 35
+  },
+  {
+   "tx": -9,
+   "tz": 5,
+   "file": "tiles/-9_5.json",
+   "roads": 41,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -9,
+   "file": "tiles/11_-9.json",
+   "roads": 44,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -10,
+   "file": "tiles/11_-10.json",
+   "roads": 45,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": -10,
+   "file": "tiles/10_-10.json",
+   "roads": 67,
+   "buildings": 7
+  },
+  {
+   "tx": 8,
+   "tz": 7,
+   "file": "tiles/8_7.json",
+   "roads": 60,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": 8,
+   "file": "tiles/8_8.json",
+   "roads": 50,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 8,
+   "file": "tiles/7_8.json",
+   "roads": 54,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 9,
+   "file": "tiles/7_9.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": 2,
+   "tz": 10,
+   "file": "tiles/2_10.json",
+   "roads": 70,
+   "buildings": 2
+  },
+  {
+   "tx": 11,
+   "tz": -8,
+   "file": "tiles/11_-8.json",
+   "roads": 93,
+   "buildings": 79
+  },
+  {
+   "tx": 12,
+   "tz": -8,
+   "file": "tiles/12_-8.json",
+   "roads": 28,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": 10,
+   "file": "tiles/3_10.json",
+   "roads": 18,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 5,
+   "file": "tiles/9_5.json",
+   "roads": 54,
+   "buildings": 1
+  },
+  {
+   "tx": 9,
+   "tz": 4,
+   "file": "tiles/9_4.json",
+   "roads": 41,
+   "buildings": 57
+  },
+  {
+   "tx": 9,
+   "tz": 3,
+   "file": "tiles/9_3.json",
+   "roads": 93,
+   "buildings": 553
+  },
+  {
+   "tx": 9,
+   "tz": 2,
+   "file": "tiles/9_2.json",
+   "roads": 176,
+   "buildings": 1017
+  },
+  {
+   "tx": 10,
+   "tz": 9,
+   "file": "tiles/10_9.json",
+   "roads": 28,
+   "buildings": 39
+  },
+  {
+   "tx": 10,
+   "tz": 8,
+   "file": "tiles/10_8.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 8,
+   "file": "tiles/9_8.json",
+   "roads": 18,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 7,
+   "file": "tiles/9_7.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -7,
+   "file": "tiles/12_-7.json",
+   "roads": 34,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -6,
+   "file": "tiles/12_-6.json",
+   "roads": 11,
+   "buildings": 6
+  },
+  {
+   "tx": 12,
+   "tz": -4,
+   "file": "tiles/12_-4.json",
+   "roads": 24,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -4,
+   "file": "tiles/11_-4.json",
+   "roads": 87,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -3,
+   "file": "tiles/11_-3.json",
+   "roads": 68,
+   "buildings": 80
+  },
+  {
+   "tx": -9,
+   "tz": 8,
+   "file": "tiles/-9_8.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": 9,
+   "file": "tiles/-9_9.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": 9,
+   "file": "tiles/-8_9.json",
+   "roads": 37,
+   "buildings": 0
+  },
+  {
+   "tx": 6,
+   "tz": 9,
+   "file": "tiles/6_9.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": 6,
+   "tz": 5,
+   "file": "tiles/6_5.json",
+   "roads": 62,
+   "buildings": 1
+  },
+  {
+   "tx": 1,
+   "tz": 10,
+   "file": "tiles/1_10.json",
+   "roads": 24,
+   "buildings": 7
+  },
+  {
+   "tx": 0,
+   "tz": 10,
+   "file": "tiles/0_10.json",
+   "roads": 58,
+   "buildings": 13
+  },
+  {
+   "tx": 0,
+   "tz": 11,
+   "file": "tiles/0_11.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 11,
+   "file": "tiles/-1_11.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 11,
+   "file": "tiles/-2_11.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": -11,
+   "file": "tiles/10_-11.json",
+   "roads": 41,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": 10,
+   "file": "tiles/4_10.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": 10,
+   "file": "tiles/5_10.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": 9,
+   "file": "tiles/5_9.json",
+   "roads": 45,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -2,
+   "file": "tiles/11_-2.json",
+   "roads": 64,
+   "buildings": 9
+  },
+  {
+   "tx": 11,
+   "tz": -7,
+   "file": "tiles/11_-7.json",
+   "roads": 76,
+   "buildings": 38
+  },
+  {
+   "tx": 10,
+   "tz": -7,
+   "file": "tiles/10_-7.json",
+   "roads": 86,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": -6,
+   "file": "tiles/9_-6.json",
+   "roads": 310,
+   "buildings": 2
+  },
+  {
+   "tx": 12,
+   "tz": -5,
+   "file": "tiles/12_-5.json",
+   "roads": 26,
+   "buildings": 25
+  },
+  {
+   "tx": 10,
+   "tz": 0,
+   "file": "tiles/10_0.json",
+   "roads": 162,
+   "buildings": 392
+  },
+  {
+   "tx": 10,
+   "tz": 1,
+   "file": "tiles/10_1.json",
+   "roads": 113,
+   "buildings": 98
+  },
+  {
+   "tx": 2,
+   "tz": 9,
+   "file": "tiles/2_9.json",
+   "roads": 34,
+   "buildings": 87
+  },
+  {
+   "tx": 2,
+   "tz": 8,
+   "file": "tiles/2_8.json",
+   "roads": 94,
+   "buildings": 107
+  },
+  {
+   "tx": 2,
+   "tz": 7,
+   "file": "tiles/2_7.json",
+   "roads": 93,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 10,
+   "file": "tiles/-4_10.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 10,
+   "file": "tiles/-3_10.json",
+   "roads": 41,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 7,
+   "file": "tiles/-2_7.json",
+   "roads": 46,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 6,
+   "file": "tiles/-2_6.json",
+   "roads": 28,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 12,
+   "file": "tiles/-13_12.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 13,
+   "file": "tiles/-13_13.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": 5,
+   "file": "tiles/-8_5.json",
+   "roads": 121,
+   "buildings": 5
+  },
+  {
+   "tx": -11,
+   "tz": 8,
+   "file": "tiles/-11_8.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 7,
+   "file": "tiles/-11_7.json",
+   "roads": 39,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": 7,
+   "file": "tiles/-8_7.json",
+   "roads": 33,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -8,
+   "file": "tiles/-14_-8.json",
+   "roads": 33,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": -13,
+   "file": "tiles/-8_-13.json",
+   "roads": 40,
+   "buildings": 2
+  },
+  {
+   "tx": -8,
+   "tz": -12,
+   "file": "tiles/-8_-12.json",
+   "roads": 47,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -3,
+   "file": "tiles/-16_-3.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -4,
+   "file": "tiles/-16_-4.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -4,
+   "file": "tiles/-15_-4.json",
+   "roads": 56,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -3,
+   "file": "tiles/-15_-3.json",
+   "roads": 39,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": 6,
+   "file": "tiles/-8_6.json",
+   "roads": 38,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -14,
+   "file": "tiles/-13_-14.json",
+   "roads": 41,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -14,
+   "file": "tiles/-9_-14.json",
+   "roads": 33,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": -14,
+   "file": "tiles/-11_-14.json",
+   "roads": 36,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": -13,
+   "file": "tiles/-11_-13.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -13,
+   "file": "tiles/-10_-13.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -12,
+   "file": "tiles/-10_-12.json",
+   "roads": 44,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -8,
+   "file": "tiles/-15_-8.json",
+   "roads": 32,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -7,
+   "file": "tiles/-10_-7.json",
+   "roads": 44,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -7,
+   "file": "tiles/-9_-7.json",
+   "roads": 62,
+   "buildings": 18
+  },
+  {
+   "tx": -11,
+   "tz": -11,
+   "file": "tiles/-11_-11.json",
+   "roads": 27,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": -10,
+   "file": "tiles/-11_-10.json",
+   "roads": 47,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": -9,
+   "file": "tiles/-11_-9.json",
+   "roads": 55,
+   "buildings": 172
+  },
+  {
+   "tx": -10,
+   "tz": -9,
+   "file": "tiles/-10_-9.json",
+   "roads": 74,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -9,
+   "file": "tiles/-9_-9.json",
+   "roads": 54,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -8,
+   "file": "tiles/-9_-8.json",
+   "roads": 40,
+   "buildings": 17
+  },
+  {
+   "tx": -13,
+   "tz": -13,
+   "file": "tiles/-13_-13.json",
+   "roads": 30,
+   "buildings": 1
+  },
+  {
+   "tx": -13,
+   "tz": -12,
+   "file": "tiles/-13_-12.json",
+   "roads": 22,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": -12,
+   "file": "tiles/-12_-12.json",
+   "roads": 26,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": -11,
+   "file": "tiles/-12_-11.json",
+   "roads": 23,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -4,
+   "file": "tiles/-13_-4.json",
+   "roads": 55,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -5,
+   "file": "tiles/-13_-5.json",
+   "roads": 69,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -5,
+   "file": "tiles/-14_-5.json",
+   "roads": 55,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -6,
+   "file": "tiles/-14_-6.json",
+   "roads": 61,
+   "buildings": 2
+  },
+  {
+   "tx": -15,
+   "tz": -6,
+   "file": "tiles/-15_-6.json",
+   "roads": 25,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -10,
+   "file": "tiles/-13_-10.json",
+   "roads": 37,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -14,
+   "file": "tiles/-10_-14.json",
+   "roads": 38,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -9,
+   "file": "tiles/-13_-9.json",
+   "roads": 23,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -7,
+   "file": "tiles/-14_-7.json",
+   "roads": 43,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -7,
+   "file": "tiles/-13_-7.json",
+   "roads": 50,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -6,
+   "file": "tiles/-13_-6.json",
+   "roads": 21,
+   "buildings": 0
+  },
+  {
+   "tx": 2,
+   "tz": 3,
+   "file": "tiles/2_3.json",
+   "roads": 127,
+   "buildings": 874
+  },
+  {
+   "tx": 1,
+   "tz": 2,
+   "file": "tiles/1_2.json",
+   "roads": 168,
+   "buildings": 509
+  },
+  {
+   "tx": 5,
+   "tz": 2,
+   "file": "tiles/5_2.json",
+   "roads": 150,
+   "buildings": 467
+  },
+  {
+   "tx": 4,
+   "tz": -1,
+   "file": "tiles/4_-1.json",
+   "roads": 119,
+   "buildings": 30
+  },
+  {
+   "tx": 3,
+   "tz": -4,
+   "file": "tiles/3_-4.json",
+   "roads": 101,
+   "buildings": 65
+  },
+  {
+   "tx": 4,
+   "tz": -5,
+   "file": "tiles/4_-5.json",
+   "roads": 38,
+   "buildings": 35
+  },
+  {
+   "tx": 10,
+   "tz": 3,
+   "file": "tiles/10_3.json",
+   "roads": 63,
+   "buildings": 205
+  },
+  {
+   "tx": -7,
+   "tz": 9,
+   "file": "tiles/-7_9.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -6,
+   "tz": 9,
+   "file": "tiles/-6_9.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -6,
+   "tz": 10,
+   "file": "tiles/-6_10.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 10,
+   "file": "tiles/-5_10.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": -13,
+   "file": "tiles/-3_-13.json",
+   "roads": 135,
+   "buildings": 21
+  },
+  {
+   "tx": 7,
+   "tz": -11,
+   "file": "tiles/7_-11.json",
+   "roads": 23,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": -11,
+   "file": "tiles/8_-11.json",
+   "roads": 24,
+   "buildings": 2
+  },
+  {
+   "tx": -8,
+   "tz": -2,
+   "file": "tiles/-8_-2.json",
+   "roads": 50,
+   "buildings": 169
+  },
+  {
+   "tx": -9,
+   "tz": -2,
+   "file": "tiles/-9_-2.json",
+   "roads": 45,
+   "buildings": 183
+  },
+  {
+   "tx": -10,
+   "tz": -2,
+   "file": "tiles/-10_-2.json",
+   "roads": 38,
+   "buildings": 144
+  },
+  {
+   "tx": -4,
+   "tz": -13,
+   "file": "tiles/-4_-13.json",
+   "roads": 43,
+   "buildings": 13
+  },
+  {
+   "tx": -5,
+   "tz": -13,
+   "file": "tiles/-5_-13.json",
+   "roads": 29,
+   "buildings": 8
+  },
+  {
+   "tx": -5,
+   "tz": -12,
+   "file": "tiles/-5_-12.json",
+   "roads": 31,
+   "buildings": 39
+  },
+  {
+   "tx": -6,
+   "tz": -12,
+   "file": "tiles/-6_-12.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": -11,
+   "file": "tiles/-7_-11.json",
+   "roads": 56,
+   "buildings": 38
+  },
+  {
+   "tx": -11,
+   "tz": 4,
+   "file": "tiles/-11_4.json",
+   "roads": 48,
+   "buildings": 22
+  },
+  {
+   "tx": -11,
+   "tz": 5,
+   "file": "tiles/-11_5.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 5,
+   "file": "tiles/-10_5.json",
+   "roads": 26,
+   "buildings": 1
+  },
+  {
+   "tx": 2,
+   "tz": -12,
+   "file": "tiles/2_-12.json",
+   "roads": 20,
+   "buildings": 7
+  },
+  {
+   "tx": 3,
+   "tz": -12,
+   "file": "tiles/3_-12.json",
+   "roads": 13,
+   "buildings": 16
+  },
+  {
+   "tx": 3,
+   "tz": -11,
+   "file": "tiles/3_-11.json",
+   "roads": 95,
+   "buildings": 203
+  },
+  {
+   "tx": -4,
+   "tz": -11,
+   "file": "tiles/-4_-11.json",
+   "roads": 31,
+   "buildings": 7
+  },
+  {
+   "tx": -4,
+   "tz": -10,
+   "file": "tiles/-4_-10.json",
+   "roads": 55,
+   "buildings": 102
+  },
+  {
+   "tx": -1,
+   "tz": -13,
+   "file": "tiles/-1_-13.json",
+   "roads": 37,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": -13,
+   "file": "tiles/-2_-13.json",
+   "roads": 30,
+   "buildings": 12
+  },
+  {
+   "tx": 0,
+   "tz": -12,
+   "file": "tiles/0_-12.json",
+   "roads": 43,
+   "buildings": 10
+  },
+  {
+   "tx": 4,
+   "tz": -10,
+   "file": "tiles/4_-10.json",
+   "roads": 80,
+   "buildings": 81
+  },
+  {
+   "tx": 5,
+   "tz": -13,
+   "file": "tiles/5_-13.json",
+   "roads": 13,
+   "buildings": 32
+  },
+  {
+   "tx": 5,
+   "tz": -14,
+   "file": "tiles/5_-14.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": -14,
+   "file": "tiles/4_-14.json",
+   "roads": 32,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": -14,
+   "file": "tiles/3_-14.json",
+   "roads": 14,
+   "buildings": 7
+  },
+  {
+   "tx": 11,
+   "tz": -5,
+   "file": "tiles/11_-5.json",
+   "roads": 52,
+   "buildings": 39
+  },
+  {
+   "tx": 7,
+   "tz": -3,
+   "file": "tiles/7_-3.json",
+   "roads": 218,
+   "buildings": 150
+  },
+  {
+   "tx": 7,
+   "tz": -2,
+   "file": "tiles/7_-2.json",
+   "roads": 264,
+   "buildings": 1692
+  },
+  {
+   "tx": 7,
+   "tz": -1,
+   "file": "tiles/7_-1.json",
+   "roads": 201,
+   "buildings": 1591
+  },
+  {
+   "tx": -6,
+   "tz": 2,
+   "file": "tiles/-6_2.json",
+   "roads": 361,
+   "buildings": 1191
+  },
+  {
+   "tx": -1,
+   "tz": -3,
+   "file": "tiles/-1_-3.json",
+   "roads": 172,
+   "buildings": 740
+  },
+  {
+   "tx": -3,
+   "tz": 3,
+   "file": "tiles/-3_3.json",
+   "roads": 120,
+   "buildings": 221
+  },
+  {
+   "tx": 0,
+   "tz": -3,
+   "file": "tiles/0_-3.json",
+   "roads": 99,
+   "buildings": 25
+  },
+  {
+   "tx": -1,
+   "tz": -4,
+   "file": "tiles/-1_-4.json",
+   "roads": 176,
+   "buildings": 266
+  },
+  {
+   "tx": -2,
+   "tz": 3,
+   "file": "tiles/-2_3.json",
+   "roads": 66,
+   "buildings": 282
+  },
+  {
+   "tx": 1,
+   "tz": -4,
+   "file": "tiles/1_-4.json",
+   "roads": 61,
+   "buildings": 66
+  },
+  {
+   "tx": 1,
+   "tz": -3,
+   "file": "tiles/1_-3.json",
+   "roads": 134,
+   "buildings": 58
+  },
+  {
+   "tx": 3,
+   "tz": -5,
+   "file": "tiles/3_-5.json",
+   "roads": 30,
+   "buildings": 2
+  },
+  {
+   "tx": 3,
+   "tz": -6,
+   "file": "tiles/3_-6.json",
+   "roads": 40,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": -7,
+   "file": "tiles/4_-7.json",
+   "roads": 85,
+   "buildings": 21
+  },
+  {
+   "tx": 4,
+   "tz": -6,
+   "file": "tiles/4_-6.json",
+   "roads": 74,
+   "buildings": 13
+  },
+  {
+   "tx": 5,
+   "tz": -7,
+   "file": "tiles/5_-7.json",
+   "roads": 276,
+   "buildings": 37
+  },
+  {
+   "tx": 3,
+   "tz": -8,
+   "file": "tiles/3_-8.json",
+   "roads": 20,
+   "buildings": 11
+  },
+  {
+   "tx": 3,
+   "tz": -7,
+   "file": "tiles/3_-7.json",
+   "roads": 14,
+   "buildings": 68
+  },
+  {
+   "tx": 9,
+   "tz": -9,
+   "file": "tiles/9_-9.json",
+   "roads": 207,
+   "buildings": 1
+  },
+  {
+   "tx": 7,
+   "tz": -8,
+   "file": "tiles/7_-8.json",
+   "roads": 37,
+   "buildings": 9
+  },
+  {
+   "tx": -2,
+   "tz": -5,
+   "file": "tiles/-2_-5.json",
+   "roads": 147,
+   "buildings": 451
+  },
+  {
+   "tx": -6,
+   "tz": -6,
+   "file": "tiles/-6_-6.json",
+   "roads": 111,
+   "buildings": 527
+  },
+  {
+   "tx": -5,
+   "tz": -6,
+   "file": "tiles/-5_-6.json",
+   "roads": 133,
+   "buildings": 137
+  },
+  {
+   "tx": -5,
+   "tz": -8,
+   "file": "tiles/-5_-8.json",
+   "roads": 59,
+   "buildings": 80
+  },
+  {
+   "tx": -6,
+   "tz": -5,
+   "file": "tiles/-6_-5.json",
+   "roads": 99,
+   "buildings": 832
+  },
+  {
+   "tx": -9,
+   "tz": -3,
+   "file": "tiles/-9_-3.json",
+   "roads": 67,
+   "buildings": 269
+  },
+  {
+   "tx": -8,
+   "tz": 1,
+   "file": "tiles/-8_1.json",
+   "roads": 50,
+   "buildings": 55
+  },
+  {
+   "tx": -8,
+   "tz": 2,
+   "file": "tiles/-8_2.json",
+   "roads": 76,
+   "buildings": 27
+  },
+  {
+   "tx": -8,
+   "tz": 3,
+   "file": "tiles/-8_3.json",
+   "roads": 72,
+   "buildings": 15
+  },
+  {
+   "tx": 7,
+   "tz": 1,
+   "file": "tiles/7_1.json",
+   "roads": 286,
+   "buildings": 1965
+  },
+  {
+   "tx": 7,
+   "tz": 2,
+   "file": "tiles/7_2.json",
+   "roads": 251,
+   "buildings": 1229
+  },
+  {
+   "tx": 7,
+   "tz": -6,
+   "file": "tiles/7_-6.json",
+   "roads": 183,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": -3,
+   "file": "tiles/8_-3.json",
+   "roads": 384,
+   "buildings": 106
+  },
+  {
+   "tx": 8,
+   "tz": -2,
+   "file": "tiles/8_-2.json",
+   "roads": 347,
+   "buildings": 1055
+  },
+  {
+   "tx": 8,
+   "tz": -4,
+   "file": "tiles/8_-4.json",
+   "roads": 341,
+   "buildings": 37
+  },
+  {
+   "tx": 9,
+   "tz": -3,
+   "file": "tiles/9_-3.json",
+   "roads": 311,
+   "buildings": 144
+  },
+  {
+   "tx": 5,
+   "tz": 5,
+   "file": "tiles/5_5.json",
+   "roads": 156,
+   "buildings": 1
+  },
+  {
+   "tx": 5,
+   "tz": 8,
+   "file": "tiles/5_8.json",
+   "roads": 322,
+   "buildings": 4
+  },
+  {
+   "tx": 6,
+   "tz": 8,
+   "file": "tiles/6_8.json",
+   "roads": 116,
+   "buildings": 1
+  },
+  {
+   "tx": 3,
+   "tz": 6,
+   "file": "tiles/3_6.json",
+   "roads": 338,
+   "buildings": 7
+  },
+  {
+   "tx": 5,
+   "tz": 7,
+   "file": "tiles/5_7.json",
+   "roads": 447,
+   "buildings": 14
+  },
+  {
+   "tx": 4,
+   "tz": 7,
+   "file": "tiles/4_7.json",
+   "roads": 84,
+   "buildings": 7
+  },
+  {
+   "tx": -9,
+   "tz": 4,
+   "file": "tiles/-9_4.json",
+   "roads": 48,
+   "buildings": 2
+  },
+  {
+   "tx": -10,
+   "tz": 4,
+   "file": "tiles/-10_4.json",
+   "roads": 14,
+   "buildings": 1
+  },
+  {
+   "tx": -6,
+   "tz": 5,
+   "file": "tiles/-6_5.json",
+   "roads": 95,
+   "buildings": 1
+  },
+  {
+   "tx": -7,
+   "tz": 5,
+   "file": "tiles/-7_5.json",
+   "roads": 71,
+   "buildings": 1
+  },
+  {
+   "tx": -12,
+   "tz": 4,
+   "file": "tiles/-12_4.json",
+   "roads": 85,
+   "buildings": 339
+  },
+  {
+   "tx": -15,
+   "tz": 6,
+   "file": "tiles/-15_6.json",
+   "roads": 30,
+   "buildings": 13
+  },
+  {
+   "tx": -14,
+   "tz": 6,
+   "file": "tiles/-14_6.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": 6,
+   "file": "tiles/-12_6.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 6,
+   "file": "tiles/-13_6.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 5,
+   "file": "tiles/-14_5.json",
+   "roads": 2,
+   "buildings": 7
+  },
+  {
+   "tx": -7,
+   "tz": 8,
+   "file": "tiles/-7_8.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 3,
+   "file": "tiles/-10_3.json",
+   "roads": 25,
+   "buildings": 1
+  },
+  {
+   "tx": -10,
+   "tz": 2,
+   "file": "tiles/-10_2.json",
+   "roads": 36,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 2,
+   "file": "tiles/-11_2.json",
+   "roads": 51,
+   "buildings": 65
+  },
+  {
+   "tx": -12,
+   "tz": 2,
+   "file": "tiles/-12_2.json",
+   "roads": 132,
+   "buildings": 432
+  },
+  {
+   "tx": -12,
+   "tz": 1,
+   "file": "tiles/-12_1.json",
+   "roads": 49,
+   "buildings": 94
+  },
+  {
+   "tx": -11,
+   "tz": 3,
+   "file": "tiles/-11_3.json",
+   "roads": 101,
+   "buildings": 172
+  },
+  {
+   "tx": -10,
+   "tz": 1,
+   "file": "tiles/-10_1.json",
+   "roads": 70,
+   "buildings": 120
+  },
+  {
+   "tx": -9,
+   "tz": 1,
+   "file": "tiles/-9_1.json",
+   "roads": 29,
+   "buildings": 86
+  },
+  {
+   "tx": -11,
+   "tz": -1,
+   "file": "tiles/-11_-1.json",
+   "roads": 241,
+   "buildings": 1113
+  },
+  {
+   "tx": -11,
+   "tz": 0,
+   "file": "tiles/-11_0.json",
+   "roads": 168,
+   "buildings": 323
+  },
+  {
+   "tx": -10,
+   "tz": 0,
+   "file": "tiles/-10_0.json",
+   "roads": 185,
+   "buildings": 613
+  },
+  {
+   "tx": -11,
+   "tz": -2,
+   "file": "tiles/-11_-2.json",
+   "roads": 204,
+   "buildings": 832
+  },
+  {
+   "tx": -12,
+   "tz": -1,
+   "file": "tiles/-12_-1.json",
+   "roads": 204,
+   "buildings": 1144
+  },
+  {
+   "tx": -13,
+   "tz": -1,
+   "file": "tiles/-13_-1.json",
+   "roads": 75,
+   "buildings": 635
+  },
+  {
+   "tx": -14,
+   "tz": -1,
+   "file": "tiles/-14_-1.json",
+   "roads": 47,
+   "buildings": 103
+  },
+  {
+   "tx": -15,
+   "tz": -1,
+   "file": "tiles/-15_-1.json",
+   "roads": 62,
+   "buildings": 245
+  },
+  {
+   "tx": -9,
+   "tz": -4,
+   "file": "tiles/-9_-4.json",
+   "roads": 59,
+   "buildings": 199
+  },
+  {
+   "tx": -9,
+   "tz": -5,
+   "file": "tiles/-9_-5.json",
+   "roads": 27,
+   "buildings": 6
+  },
+  {
+   "tx": -9,
+   "tz": -6,
+   "file": "tiles/-9_-6.json",
+   "roads": 38,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": -4,
+   "file": "tiles/-11_-4.json",
+   "roads": 82,
+   "buildings": 98
+  },
+  {
+   "tx": -12,
+   "tz": -4,
+   "file": "tiles/-12_-4.json",
+   "roads": 30,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": -8,
+   "file": "tiles/-8_-8.json",
+   "roads": 49,
+   "buildings": 16
+  },
+  {
+   "tx": -8,
+   "tz": -9,
+   "file": "tiles/-8_-9.json",
+   "roads": 76,
+   "buildings": 296
+  },
+  {
+   "tx": -8,
+   "tz": -10,
+   "file": "tiles/-8_-10.json",
+   "roads": 35,
+   "buildings": 15
+  },
+  {
+   "tx": -7,
+   "tz": -10,
+   "file": "tiles/-7_-10.json",
+   "roads": 18,
+   "buildings": 5
+  },
+  {
+   "tx": -8,
+   "tz": -7,
+   "file": "tiles/-8_-7.json",
+   "roads": 128,
+   "buildings": 309
+  },
+  {
+   "tx": -7,
+   "tz": -7,
+   "file": "tiles/-7_-7.json",
+   "roads": 63,
+   "buildings": 136
+  },
+  {
+   "tx": -7,
+   "tz": -6,
+   "file": "tiles/-7_-6.json",
+   "roads": 99,
+   "buildings": 500
+  },
+  {
+   "tx": -5,
+   "tz": -10,
+   "file": "tiles/-5_-10.json",
+   "roads": 124,
+   "buildings": 232
+  },
+  {
+   "tx": -6,
+   "tz": -10,
+   "file": "tiles/-6_-10.json",
+   "roads": 29,
+   "buildings": 91
+  },
+  {
+   "tx": -6,
+   "tz": -11,
+   "file": "tiles/-6_-11.json",
+   "roads": 61,
+   "buildings": 177
+  },
+  {
+   "tx": 6,
+   "tz": -6,
+   "file": "tiles/6_-6.json",
+   "roads": 84,
+   "buildings": 7
+  },
+  {
+   "tx": 6,
+   "tz": -5,
+   "file": "tiles/6_-5.json",
+   "roads": 146,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": -4,
+   "file": "tiles/4_-4.json",
+   "roads": 135,
+   "buildings": 119
+  },
+  {
+   "tx": 5,
+   "tz": -5,
+   "file": "tiles/5_-5.json",
+   "roads": 42,
+   "buildings": 13
+  },
+  {
+   "tx": 6,
+   "tz": -1,
+   "file": "tiles/6_-1.json",
+   "roads": 109,
+   "buildings": 737
+  },
+  {
+   "tx": 5,
+   "tz": -1,
+   "file": "tiles/5_-1.json",
+   "roads": 146,
+   "buildings": 623
+  },
+  {
+   "tx": 3,
+   "tz": 4,
+   "file": "tiles/3_4.json",
+   "roads": 297,
+   "buildings": 118
+  },
+  {
+   "tx": 2,
+   "tz": 4,
+   "file": "tiles/2_4.json",
+   "roads": 278,
+   "buildings": 7
+  },
+  {
+   "tx": 6,
+   "tz": 6,
+   "file": "tiles/6_6.json",
+   "roads": 81,
+   "buildings": 6
+  },
+  {
+   "tx": 5,
+   "tz": 6,
+   "file": "tiles/5_6.json",
+   "roads": 204,
+   "buildings": 3
+  },
+  {
+   "tx": 4,
+   "tz": 13,
+   "file": "tiles/4_13.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": 12,
+   "file": "tiles/4_12.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": 11,
+   "file": "tiles/4_11.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": 6,
+   "file": "tiles/4_6.json",
+   "roads": 354,
+   "buildings": 8
+  },
+  {
+   "tx": 3,
+   "tz": 8,
+   "file": "tiles/3_8.json",
+   "roads": 40,
+   "buildings": 19
+  },
+  {
+   "tx": 4,
+   "tz": 8,
+   "file": "tiles/4_8.json",
+   "roads": 66,
+   "buildings": 3
+  },
+  {
+   "tx": 3,
+   "tz": 7,
+   "file": "tiles/3_7.json",
+   "roads": 94,
+   "buildings": 3
+  },
+  {
+   "tx": 1,
+   "tz": 11,
+   "file": "tiles/1_11.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 0,
+   "tz": 12,
+   "file": "tiles/0_12.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 12,
+   "file": "tiles/-1_12.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 13,
+   "file": "tiles/-1_13.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 3,
+   "file": "tiles/7_3.json",
+   "roads": 141,
+   "buildings": 503
+  },
+  {
+   "tx": 8,
+   "tz": 2,
+   "file": "tiles/8_2.json",
+   "roads": 252,
+   "buildings": 1034
+  },
+  {
+   "tx": 8,
+   "tz": 4,
+   "file": "tiles/8_4.json",
+   "roads": 71,
+   "buildings": 267
+  },
+  {
+   "tx": 10,
+   "tz": -1,
+   "file": "tiles/10_-1.json",
+   "roads": 146,
+   "buildings": 204
+  },
+  {
+   "tx": 11,
+   "tz": -1,
+   "file": "tiles/11_-1.json",
+   "roads": 83,
+   "buildings": 5
+  },
+  {
+   "tx": 12,
+   "tz": -1,
+   "file": "tiles/12_-1.json",
+   "roads": 125,
+   "buildings": 73
+  },
+  {
+   "tx": 12,
+   "tz": 0,
+   "file": "tiles/12_0.json",
+   "roads": 96,
+   "buildings": 1
+  },
+  {
+   "tx": 13,
+   "tz": 0,
+   "file": "tiles/13_0.json",
+   "roads": 39,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 0,
+   "file": "tiles/14_0.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -1,
+   "file": "tiles/15_-1.json",
+   "roads": 10,
+   "buildings": 1
+  },
+  {
+   "tx": 13,
+   "tz": 5,
+   "file": "tiles/13_5.json",
+   "roads": 11,
+   "buildings": 1
+  },
+  {
+   "tx": 10,
+   "tz": 5,
+   "file": "tiles/10_5.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 5,
+   "file": "tiles/11_5.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 5,
+   "file": "tiles/12_5.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": 3,
+   "file": "tiles/8_3.json",
+   "roads": 119,
+   "buildings": 663
+  },
+  {
+   "tx": 12,
+   "tz": 8,
+   "file": "tiles/12_8.json",
+   "roads": 21,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 7,
+   "file": "tiles/12_7.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 7,
+   "file": "tiles/11_7.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 6,
+   "file": "tiles/11_6.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": -2,
+   "file": "tiles/9_-2.json",
+   "roads": 148,
+   "buildings": 789
+  },
+  {
+   "tx": 9,
+   "tz": -1,
+   "file": "tiles/9_-1.json",
+   "roads": 202,
+   "buildings": 1301
+  },
+  {
+   "tx": 9,
+   "tz": 0,
+   "file": "tiles/9_0.json",
+   "roads": 158,
+   "buildings": 812
+  },
+  {
+   "tx": 10,
+   "tz": -2,
+   "file": "tiles/10_-2.json",
+   "roads": 157,
+   "buildings": 142
+  },
+  {
+   "tx": 8,
+   "tz": -1,
+   "file": "tiles/8_-1.json",
+   "roads": 221,
+   "buildings": 1171
+  },
+  {
+   "tx": 9,
+   "tz": -5,
+   "file": "tiles/9_-5.json",
+   "roads": 484,
+   "buildings": 43
+  },
+  {
+   "tx": 8,
+   "tz": -5,
+   "file": "tiles/8_-5.json",
+   "roads": 384,
+   "buildings": 79
+  },
+  {
+   "tx": 10,
+   "tz": -5,
+   "file": "tiles/10_-5.json",
+   "roads": 306,
+   "buildings": 285
+  },
+  {
+   "tx": 10,
+   "tz": -6,
+   "file": "tiles/10_-6.json",
+   "roads": 386,
+   "buildings": 15
+  },
+  {
+   "tx": 10,
+   "tz": -3,
+   "file": "tiles/10_-3.json",
+   "roads": 173,
+   "buildings": 39
+  },
+  {
+   "tx": 10,
+   "tz": -4,
+   "file": "tiles/10_-4.json",
+   "roads": 175,
+   "buildings": 4
+  },
+  {
+   "tx": 9,
+   "tz": -4,
+   "file": "tiles/9_-4.json",
+   "roads": 266,
+   "buildings": 2
+  },
+  {
+   "tx": -9,
+   "tz": 0,
+   "file": "tiles/-9_0.json",
+   "roads": 39,
+   "buildings": 163
+  },
+  {
+   "tx": -7,
+   "tz": -4,
+   "file": "tiles/-7_-4.json",
+   "roads": 99,
+   "buildings": 508
+  },
+  {
+   "tx": -8,
+   "tz": -4,
+   "file": "tiles/-8_-4.json",
+   "roads": 63,
+   "buildings": 354
+  },
+  {
+   "tx": -8,
+   "tz": -5,
+   "file": "tiles/-8_-5.json",
+   "roads": 25,
+   "buildings": 122
+  },
+  {
+   "tx": -7,
+   "tz": -5,
+   "file": "tiles/-7_-5.json",
+   "roads": 53,
+   "buildings": 200
+  },
+  {
+   "tx": -13,
+   "tz": 5,
+   "file": "tiles/-13_5.json",
+   "roads": 3,
+   "buildings": 5
+  },
+  {
+   "tx": 1,
+   "tz": 7,
+   "file": "tiles/1_7.json",
+   "roads": 74,
+   "buildings": 0
+  },
+  {
+   "tx": 1,
+   "tz": 6,
+   "file": "tiles/1_6.json",
+   "roads": 80,
+   "buildings": 3
+  },
+  {
+   "tx": 0,
+   "tz": 4,
+   "file": "tiles/0_4.json",
+   "roads": 115,
+   "buildings": 0
+  },
+  {
+   "tx": 2,
+   "tz": 6,
+   "file": "tiles/2_6.json",
+   "roads": 108,
+   "buildings": 4
+  },
+  {
+   "tx": -2,
+   "tz": 10,
+   "file": "tiles/-2_10.json",
+   "roads": 30,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 10,
+   "file": "tiles/-1_10.json",
+   "roads": 77,
+   "buildings": 0
+  },
+  {
+   "tx": 0,
+   "tz": 9,
+   "file": "tiles/0_9.json",
+   "roads": 68,
+   "buildings": 60
+  },
+  {
+   "tx": 1,
+   "tz": 9,
+   "file": "tiles/1_9.json",
+   "roads": 37,
+   "buildings": 2
+  },
+  {
+   "tx": 9,
+   "tz": -11,
+   "file": "tiles/9_-11.json",
+   "roads": 48,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": -13,
+   "file": "tiles/8_-13.json",
+   "roads": 24,
+   "buildings": 1
+  },
+  {
+   "tx": 9,
+   "tz": -13,
+   "file": "tiles/9_-13.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": -12,
+   "file": "tiles/9_-12.json",
+   "roads": 29,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": -10,
+   "file": "tiles/9_-10.json",
+   "roads": 211,
+   "buildings": 2
+  },
+  {
+   "tx": -16,
+   "tz": 8,
+   "file": "tiles/-16_8.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 9,
+   "file": "tiles/-15_9.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 8,
+   "file": "tiles/-15_8.json",
+   "roads": 8,
+   "buildings": 38
+  },
+  {
+   "tx": -15,
+   "tz": 5,
+   "file": "tiles/-15_5.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": -7,
+   "file": "tiles/-3_-7.json",
+   "roads": 161,
+   "buildings": 1
+  },
+  {
+   "tx": -3,
+   "tz": -8,
+   "file": "tiles/-3_-8.json",
+   "roads": 127,
+   "buildings": 77
+  },
+  {
+   "tx": -4,
+   "tz": -8,
+   "file": "tiles/-4_-8.json",
+   "roads": 70,
+   "buildings": 1
+  },
+  {
+   "tx": 11,
+   "tz": -11,
+   "file": "tiles/11_-11.json",
+   "roads": 42,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -14,
+   "file": "tiles/12_-14.json",
+   "roads": 58,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -12,
+   "file": "tiles/11_-12.json",
+   "roads": 49,
+   "buildings": 1
+  },
+  {
+   "tx": 12,
+   "tz": -13,
+   "file": "tiles/12_-13.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -13,
+   "file": "tiles/11_-13.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": -14,
+   "file": "tiles/8_-14.json",
+   "roads": 20,
+   "buildings": 4
+  },
+  {
+   "tx": -1,
+   "tz": -8,
+   "file": "tiles/-1_-8.json",
+   "roads": 91,
+   "buildings": 333
+  },
+  {
+   "tx": -2,
+   "tz": -8,
+   "file": "tiles/-2_-8.json",
+   "roads": 115,
+   "buildings": 407
+  },
+  {
+   "tx": -2,
+   "tz": -7,
+   "file": "tiles/-2_-7.json",
+   "roads": 193,
+   "buildings": 166
+  },
+  {
+   "tx": 0,
+   "tz": 13,
+   "file": "tiles/0_13.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": 13,
+   "file": "tiles/5_13.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 6,
+   "tz": 13,
+   "file": "tiles/6_13.json",
+   "roads": 10,
+   "buildings": 1
+  },
+  {
+   "tx": 6,
+   "tz": 12,
+   "file": "tiles/6_12.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 6,
+   "tz": 11,
+   "file": "tiles/6_11.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": 11,
+   "file": "tiles/5_11.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": 13,
+   "file": "tiles/-9_13.json",
+   "roads": 2,
+   "buildings": 2
+  },
+  {
+   "tx": -9,
+   "tz": 12,
+   "file": "tiles/-9_12.json",
+   "roads": 2,
+   "buildings": 1
+  },
+  {
+   "tx": -9,
+   "tz": 11,
+   "file": "tiles/-9_11.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": 10,
+   "file": "tiles/-8_10.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -9,
+   "file": "tiles/15_-9.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -9,
+   "file": "tiles/13_-9.json",
+   "roads": 65,
+   "buildings": 50
+  },
+  {
+   "tx": -6,
+   "tz": 13,
+   "file": "tiles/-6_13.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 13,
+   "file": "tiles/-5_13.json",
+   "roads": 12,
+   "buildings": 1
+  },
+  {
+   "tx": -5,
+   "tz": 12,
+   "file": "tiles/-5_12.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 11,
+   "file": "tiles/-4_11.json",
+   "roads": 25,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 13,
+   "file": "tiles/11_13.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 12,
+   "file": "tiles/11_12.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 12,
+   "file": "tiles/12_12.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 11,
+   "file": "tiles/14_11.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 11,
+   "file": "tiles/15_11.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -2,
+   "file": "tiles/15_-2.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": -9,
+   "file": "tiles/7_-9.json",
+   "roads": 20,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -9,
+   "file": "tiles/14_-9.json",
+   "roads": 29,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -11,
+   "file": "tiles/-10_-11.json",
+   "roads": 37,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 8,
+   "file": "tiles/13_8.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 9,
+   "file": "tiles/14_9.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": -10,
+   "file": "tiles/-3_-10.json",
+   "roads": 128,
+   "buildings": 14
+  },
+  {
+   "tx": -3,
+   "tz": -9,
+   "file": "tiles/-3_-9.json",
+   "roads": 157,
+   "buildings": 97
+  },
+  {
+   "tx": 10,
+   "tz": -9,
+   "file": "tiles/10_-9.json",
+   "roads": 58,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 0,
+   "file": "tiles/-13_0.json",
+   "roads": 50,
+   "buildings": 72
+  },
+  {
+   "tx": -7,
+   "tz": 3,
+   "file": "tiles/-7_3.json",
+   "roads": 119,
+   "buildings": 15
+  },
+  {
+   "tx": -8,
+   "tz": 0,
+   "file": "tiles/-8_0.json",
+   "roads": 40,
+   "buildings": 158
+  },
+  {
+   "tx": 8,
+   "tz": 1,
+   "file": "tiles/8_1.json",
+   "roads": 157,
+   "buildings": 795
+  },
+  {
+   "tx": 9,
+   "tz": 1,
+   "file": "tiles/9_1.json",
+   "roads": 141,
+   "buildings": 548
+  },
+  {
+   "tx": 15,
+   "tz": 5,
+   "file": "tiles/15_5.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 5,
+   "file": "tiles/14_5.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": 6,
+   "tz": 10,
+   "file": "tiles/6_10.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 11,
+   "file": "tiles/7_11.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 12,
+   "file": "tiles/7_12.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": 9,
+   "file": "tiles/3_9.json",
+   "roads": 34,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": 9,
+   "file": "tiles/4_9.json",
+   "roads": 42,
+   "buildings": 21
+  },
+  {
+   "tx": 6,
+   "tz": 7,
+   "file": "tiles/6_7.json",
+   "roads": 73,
+   "buildings": 2
+  },
+  {
+   "tx": 3,
+   "tz": -9,
+   "file": "tiles/3_-9.json",
+   "roads": 230,
+   "buildings": 833
+  },
+  {
+   "tx": 4,
+   "tz": -9,
+   "file": "tiles/4_-9.json",
+   "roads": 106,
+   "buildings": 80
+  },
+  {
+   "tx": 2,
+   "tz": -11,
+   "file": "tiles/2_-11.json",
+   "roads": 120,
+   "buildings": 127
+  },
+  {
+   "tx": -2,
+   "tz": -9,
+   "file": "tiles/-2_-9.json",
+   "roads": 89,
+   "buildings": 96
+  },
+  {
+   "tx": 0,
+   "tz": -8,
+   "file": "tiles/0_-8.json",
+   "roads": 34,
+   "buildings": 3
+  },
+  {
+   "tx": 14,
+   "tz": 1,
+   "file": "tiles/14_1.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 1,
+   "file": "tiles/15_1.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 0,
+   "tz": 8,
+   "file": "tiles/0_8.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": 0,
+   "tz": 7,
+   "file": "tiles/0_7.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": 1,
+   "tz": 8,
+   "file": "tiles/1_8.json",
+   "roads": 36,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": 0,
+   "file": "tiles/-12_0.json",
+   "roads": 98,
+   "buildings": 354
+  },
+  {
+   "tx": -11,
+   "tz": 1,
+   "file": "tiles/-11_1.json",
+   "roads": 53,
+   "buildings": 17
+  },
+  {
+   "tx": -13,
+   "tz": 1,
+   "file": "tiles/-13_1.json",
+   "roads": 59,
+   "buildings": 57
+  },
+  {
+   "tx": -13,
+   "tz": 2,
+   "file": "tiles/-13_2.json",
+   "roads": 44,
+   "buildings": 76
+  },
+  {
+   "tx": -4,
+   "tz": -9,
+   "file": "tiles/-4_-9.json",
+   "roads": 70,
+   "buildings": 39
+  },
+  {
+   "tx": -6,
+   "tz": -7,
+   "file": "tiles/-6_-7.json",
+   "roads": 58,
+   "buildings": 199
+  },
+  {
+   "tx": -12,
+   "tz": -5,
+   "file": "tiles/-12_-5.json",
+   "roads": 49,
+   "buildings": 9
+  },
+  {
+   "tx": -11,
+   "tz": -5,
+   "file": "tiles/-11_-5.json",
+   "roads": 73,
+   "buildings": 27
+  },
+  {
+   "tx": 7,
+   "tz": -12,
+   "file": "tiles/7_-12.json",
+   "roads": 22,
+   "buildings": 9
+  },
+  {
+   "tx": 4,
+   "tz": -13,
+   "file": "tiles/4_-13.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": -13,
+   "file": "tiles/3_-13.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 2,
+   "tz": -13,
+   "file": "tiles/2_-13.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": 2,
+   "tz": -14,
+   "file": "tiles/2_-14.json",
+   "roads": 25,
+   "buildings": 93
+  },
+  {
+   "tx": 0,
+   "tz": -14,
+   "file": "tiles/0_-14.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 4,
+   "file": "tiles/-2_4.json",
+   "roads": 15,
+   "buildings": 22
+  },
+  {
+   "tx": 9,
+   "tz": 13,
+   "file": "tiles/9_13.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": 13,
+   "file": "tiles/8_13.json",
+   "roads": 4,
+   "buildings": 1
+  },
+  {
+   "tx": 8,
+   "tz": 9,
+   "file": "tiles/8_9.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 10,
+   "file": "tiles/9_10.json",
+   "roads": 39,
+   "buildings": 108
+  },
+  {
+   "tx": 8,
+   "tz": 10,
+   "file": "tiles/8_10.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": 11,
+   "file": "tiles/8_11.json",
+   "roads": 7,
+   "buildings": 71
+  },
+  {
+   "tx": 8,
+   "tz": 12,
+   "file": "tiles/8_12.json",
+   "roads": 3,
+   "buildings": 10
+  },
+  {
+   "tx": 9,
+   "tz": 12,
+   "file": "tiles/9_12.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 13,
+   "file": "tiles/10_13.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 9,
+   "file": "tiles/9_9.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 0,
+   "file": "tiles/-14_0.json",
+   "roads": 28,
+   "buildings": 21
+  },
+  {
+   "tx": -13,
+   "tz": -2,
+   "file": "tiles/-13_-2.json",
+   "roads": 98,
+   "buildings": 317
+  },
+  {
+   "tx": -13,
+   "tz": -3,
+   "file": "tiles/-13_-3.json",
+   "roads": 35,
+   "buildings": 1
+  },
+  {
+   "tx": -14,
+   "tz": -4,
+   "file": "tiles/-14_-4.json",
+   "roads": 63,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 5,
+   "file": "tiles/-5_5.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -2,
+   "file": "tiles/-15_-2.json",
+   "roads": 42,
+   "buildings": 6
+  },
+  {
+   "tx": -4,
+   "tz": -14,
+   "file": "tiles/-4_-14.json",
+   "roads": 38,
+   "buildings": 1
+  },
+  {
+   "tx": -2,
+   "tz": -10,
+   "file": "tiles/-2_-10.json",
+   "roads": 103,
+   "buildings": 48
+  },
+  {
+   "tx": 10,
+   "tz": 2,
+   "file": "tiles/10_2.json",
+   "roads": 51,
+   "buildings": 119
+  },
+  {
+   "tx": 11,
+   "tz": 2,
+   "file": "tiles/11_2.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 3,
+   "file": "tiles/11_3.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 4,
+   "file": "tiles/12_4.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 4,
+   "file": "tiles/13_4.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 1,
+   "file": "tiles/11_1.json",
+   "roads": 34,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": -6,
+   "file": "tiles/-8_-6.json",
+   "roads": 64,
+   "buildings": 62
+  },
+  {
+   "tx": -14,
+   "tz": 13,
+   "file": "tiles/-14_13.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 11,
+   "file": "tiles/-15_11.json",
+   "roads": 50,
+   "buildings": 87
+  },
+  {
+   "tx": -16,
+   "tz": 11,
+   "file": "tiles/-16_11.json",
+   "roads": 22,
+   "buildings": 5
+  },
+  {
+   "tx": 7,
+   "tz": 7,
+   "file": "tiles/7_7.json",
+   "roads": 43,
+   "buildings": 1
+  },
+  {
+   "tx": 12,
+   "tz": -2,
+   "file": "tiles/12_-2.json",
+   "roads": 84,
+   "buildings": 12
+  },
+  {
+   "tx": 13,
+   "tz": -2,
+   "file": "tiles/13_-2.json",
+   "roads": 24,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -3,
+   "file": "tiles/13_-3.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -4,
+   "file": "tiles/13_-4.json",
+   "roads": 21,
+   "buildings": 44
+  },
+  {
+   "tx": 13,
+   "tz": -5,
+   "file": "tiles/13_-5.json",
+   "roads": 16,
+   "buildings": 35
+  },
+  {
+   "tx": -7,
+   "tz": -13,
+   "file": "tiles/-7_-13.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": -14,
+   "file": "tiles/-7_-14.json",
+   "roads": 37,
+   "buildings": 0
+  },
+  {
+   "tx": -6,
+   "tz": -14,
+   "file": "tiles/-6_-14.json",
+   "roads": 38,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": -14,
+   "file": "tiles/-5_-14.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -1,
+   "file": "tiles/13_-1.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -1,
+   "file": "tiles/14_-1.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 1,
+   "file": "tiles/12_1.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 0,
+   "file": "tiles/11_0.json",
+   "roads": 76,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 1,
+   "file": "tiles/13_1.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": -14,
+   "file": "tiles/-2_-14.json",
+   "roads": 41,
+   "buildings": 5
+  },
+  {
+   "tx": 0,
+   "tz": -11,
+   "file": "tiles/0_-11.json",
+   "roads": 263,
+   "buildings": 218
+  },
+  {
+   "tx": -1,
+   "tz": -12,
+   "file": "tiles/-1_-12.json",
+   "roads": 35,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -6,
+   "file": "tiles/11_-6.json",
+   "roads": 42,
+   "buildings": 12
+  },
+  {
+   "tx": 5,
+   "tz": -9,
+   "file": "tiles/5_-9.json",
+   "roads": 43,
+   "buildings": 3
+  },
+  {
+   "tx": -7,
+   "tz": -9,
+   "file": "tiles/-7_-9.json",
+   "roads": 33,
+   "buildings": 14
+  },
+  {
+   "tx": -6,
+   "tz": -9,
+   "file": "tiles/-6_-9.json",
+   "roads": 23,
+   "buildings": 8
+  },
+  {
+   "tx": -6,
+   "tz": -8,
+   "file": "tiles/-6_-8.json",
+   "roads": 35,
+   "buildings": 34
+  },
+  {
+   "tx": -5,
+   "tz": -9,
+   "file": "tiles/-5_-9.json",
+   "roads": 46,
+   "buildings": 126
+  },
+  {
+   "tx": -10,
+   "tz": -5,
+   "file": "tiles/-10_-5.json",
+   "roads": 30,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -6,
+   "file": "tiles/-10_-6.json",
+   "roads": 13,
+   "buildings": 4
+  },
+  {
+   "tx": -11,
+   "tz": -6,
+   "file": "tiles/-11_-6.json",
+   "roads": 37,
+   "buildings": 4
+  },
+  {
+   "tx": -11,
+   "tz": -7,
+   "file": "tiles/-11_-7.json",
+   "roads": 18,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": -7,
+   "file": "tiles/-12_-7.json",
+   "roads": 22,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 9,
+   "file": "tiles/-2_9.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": -8,
+   "file": "tiles/5_-8.json",
+   "roads": 36,
+   "buildings": 6
+  },
+  {
+   "tx": -12,
+   "tz": 11,
+   "file": "tiles/-12_11.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 9,
+   "file": "tiles/-3_9.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 2,
+   "tz": 12,
+   "file": "tiles/2_12.json",
+   "roads": 35,
+   "buildings": 1
+  },
+  {
+   "tx": 2,
+   "tz": 11,
+   "file": "tiles/2_11.json",
+   "roads": 31,
+   "buildings": 21
+  },
+  {
+   "tx": 0,
+   "tz": 6,
+   "file": "tiles/0_6.json",
+   "roads": 43,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 6,
+   "file": "tiles/-1_6.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 7,
+   "file": "tiles/-1_7.json",
+   "roads": 25,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 9,
+   "file": "tiles/-1_9.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": -11,
+   "file": "tiles/-3_-11.json",
+   "roads": 44,
+   "buildings": 2
+  },
+  {
+   "tx": -4,
+   "tz": -12,
+   "file": "tiles/-4_-12.json",
+   "roads": 38,
+   "buildings": 55
+  },
+  {
+   "tx": 8,
+   "tz": -9,
+   "file": "tiles/8_-9.json",
+   "roads": 153,
+   "buildings": 213
+  },
+  {
+   "tx": 2,
+   "tz": 13,
+   "file": "tiles/2_13.json",
+   "roads": 43,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 1,
+   "file": "tiles/-14_1.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": 4,
+   "tz": -8,
+   "file": "tiles/4_-8.json",
+   "roads": 17,
+   "buildings": 1
+  },
+  {
+   "tx": -12,
+   "tz": 5,
+   "file": "tiles/-12_5.json",
+   "roads": 61,
+   "buildings": 486
+  },
+  {
+   "tx": -12,
+   "tz": 3,
+   "file": "tiles/-12_3.json",
+   "roads": 83,
+   "buildings": 221
+  },
+  {
+   "tx": -14,
+   "tz": -2,
+   "file": "tiles/-14_-2.json",
+   "roads": 68,
+   "buildings": 347
+  },
+  {
+   "tx": -8,
+   "tz": -14,
+   "file": "tiles/-8_-14.json",
+   "roads": 70,
+   "buildings": 3
+  },
+  {
+   "tx": 8,
+   "tz": -12,
+   "file": "tiles/8_-12.json",
+   "roads": 19,
+   "buildings": 9
+  },
+  {
+   "tx": 10,
+   "tz": -12,
+   "file": "tiles/10_-12.json",
+   "roads": 21,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -11,
+   "file": "tiles/12_-11.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -10,
+   "file": "tiles/13_-10.json",
+   "roads": 45,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": -10,
+   "file": "tiles/5_-10.json",
+   "roads": 27,
+   "buildings": 2
+  },
+  {
+   "tx": -9,
+   "tz": 3,
+   "file": "tiles/-9_3.json",
+   "roads": 23,
+   "buildings": 10
+  },
+  {
+   "tx": -9,
+   "tz": 2,
+   "file": "tiles/-9_2.json",
+   "roads": 18,
+   "buildings": 0
+  },
+  {
+   "tx": 0,
+   "tz": -13,
+   "file": "tiles/0_-13.json",
+   "roads": 35,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": -14,
+   "file": "tiles/11_-14.json",
+   "roads": 76,
+   "buildings": 1
+  },
+  {
+   "tx": 1,
+   "tz": 12,
+   "file": "tiles/1_12.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -4,
+   "file": "tiles/14_-4.json",
+   "roads": 61,
+   "buildings": 8
+  },
+  {
+   "tx": 14,
+   "tz": -5,
+   "file": "tiles/14_-5.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 8,
+   "file": "tiles/-2_8.json",
+   "roads": 42,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": 8,
+   "file": "tiles/-1_8.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 10,
+   "file": "tiles/10_10.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 8,
+   "file": "tiles/11_8.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 9,
+   "file": "tiles/12_9.json",
+   "roads": 41,
+   "buildings": 1
+  },
+  {
+   "tx": 14,
+   "tz": 8,
+   "file": "tiles/14_8.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 7,
+   "file": "tiles/14_7.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 7,
+   "file": "tiles/15_7.json",
+   "roads": 7,
+   "buildings": 1
+  },
+  {
+   "tx": 15,
+   "tz": 8,
+   "file": "tiles/15_8.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 9,
+   "file": "tiles/15_9.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 6,
+   "file": "tiles/-11_6.json",
+   "roads": 27,
+   "buildings": 30
+  },
+  {
+   "tx": 12,
+   "tz": -3,
+   "file": "tiles/12_-3.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 2,
+   "file": "tiles/12_2.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -3,
+   "file": "tiles/-14_-3.json",
+   "roads": 24,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": 6,
+   "file": "tiles/-7_6.json",
+   "roads": 55,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": 7,
+   "file": "tiles/-9_7.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 1,
+   "tz": 13,
+   "file": "tiles/1_13.json",
+   "roads": 2,
+   "buildings": 1
+  },
+  {
+   "tx": 7,
+   "tz": 13,
+   "file": "tiles/7_13.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 12,
+   "file": "tiles/10_12.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 12,
+   "file": "tiles/-3_12.json",
+   "roads": 28,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": 12,
+   "file": "tiles/3_12.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": 13,
+   "file": "tiles/3_13.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 9,
+   "file": "tiles/11_9.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -11,
+   "file": "tiles/13_-11.json",
+   "roads": 20,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -11,
+   "file": "tiles/14_-11.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -11,
+   "file": "tiles/15_-11.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -12,
+   "file": "tiles/15_-12.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -5,
+   "file": "tiles/15_-5.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -6,
+   "file": "tiles/13_-6.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -7,
+   "file": "tiles/13_-7.json",
+   "roads": 30,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -2,
+   "file": "tiles/14_-2.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -3,
+   "file": "tiles/14_-3.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": 10,
+   "file": "tiles/7_10.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 8,
+   "tz": -10,
+   "file": "tiles/8_-10.json",
+   "roads": 30,
+   "buildings": 0
+  },
+  {
+   "tx": 7,
+   "tz": -14,
+   "file": "tiles/7_-14.json",
+   "roads": 41,
+   "buildings": 231
+  },
+  {
+   "tx": 7,
+   "tz": -10,
+   "file": "tiles/7_-10.json",
+   "roads": 20,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -14,
+   "file": "tiles/13_-14.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": -6,
+   "tz": -13,
+   "file": "tiles/-6_-13.json",
+   "roads": 31,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 8,
+   "file": "tiles/-3_8.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 5,
+   "file": "tiles/-4_5.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 6,
+   "file": "tiles/-4_6.json",
+   "roads": 48,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 6,
+   "file": "tiles/-3_6.json",
+   "roads": 27,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -10,
+   "file": "tiles/-10_-10.json",
+   "roads": 58,
+   "buildings": 1
+  },
+  {
+   "tx": -12,
+   "tz": -10,
+   "file": "tiles/-12_-10.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 11,
+   "file": "tiles/-3_11.json",
+   "roads": 45,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 2,
+   "file": "tiles/15_2.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 2,
+   "file": "tiles/13_2.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 3,
+   "file": "tiles/13_3.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -10,
+   "file": "tiles/12_-10.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -9,
+   "file": "tiles/12_-9.json",
+   "roads": 27,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 2,
+   "file": "tiles/-14_2.json",
+   "roads": 27,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 3,
+   "file": "tiles/-14_3.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 1,
+   "file": "tiles/-15_1.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 2,
+   "file": "tiles/-15_2.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 2,
+   "file": "tiles/-16_2.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": -8,
+   "file": "tiles/-10_-8.json",
+   "roads": 24,
+   "buildings": 21
+  },
+  {
+   "tx": -11,
+   "tz": -8,
+   "file": "tiles/-11_-8.json",
+   "roads": 54,
+   "buildings": 286
+  },
+  {
+   "tx": -12,
+   "tz": -9,
+   "file": "tiles/-12_-9.json",
+   "roads": 18,
+   "buildings": 1
+  },
+  {
+   "tx": -12,
+   "tz": -8,
+   "file": "tiles/-12_-8.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": -12,
+   "file": "tiles/-7_-12.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 7,
+   "file": "tiles/-14_7.json",
+   "roads": 21,
+   "buildings": 11
+  },
+  {
+   "tx": -15,
+   "tz": 7,
+   "file": "tiles/-15_7.json",
+   "roads": 34,
+   "buildings": 4
+  },
+  {
+   "tx": -8,
+   "tz": -11,
+   "file": "tiles/-8_-11.json",
+   "roads": 21,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -10,
+   "file": "tiles/-9_-10.json",
+   "roads": 25,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 12,
+   "file": "tiles/-16_12.json",
+   "roads": 36,
+   "buildings": 328
+  },
+  {
+   "tx": -14,
+   "tz": 10,
+   "file": "tiles/-14_10.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": 11,
+   "file": "tiles/9_11.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -6,
+   "file": "tiles/14_-6.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -7,
+   "file": "tiles/14_-7.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -7,
+   "file": "tiles/15_-7.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -1,
+   "tz": -14,
+   "file": "tiles/-1_-14.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": 9,
+   "file": "tiles/-12_9.json",
+   "roads": 18,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 8,
+   "file": "tiles/-13_8.json",
+   "roads": 15,
+   "buildings": 2
+  },
+  {
+   "tx": -14,
+   "tz": 8,
+   "file": "tiles/-14_8.json",
+   "roads": 26,
+   "buildings": 104
+  },
+  {
+   "tx": 4,
+   "tz": -12,
+   "file": "tiles/4_-12.json",
+   "roads": 20,
+   "buildings": 187
+  },
+  {
+   "tx": -9,
+   "tz": -12,
+   "file": "tiles/-9_-12.json",
+   "roads": 34,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -13,
+   "file": "tiles/-9_-13.json",
+   "roads": 32,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -2,
+   "file": "tiles/-16_-2.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -5,
+   "file": "tiles/-16_-5.json",
+   "roads": 26,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -9,
+   "file": "tiles/-15_-9.json",
+   "roads": 51,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -12,
+   "file": "tiles/-15_-12.json",
+   "roads": 43,
+   "buildings": 1
+  },
+  {
+   "tx": -16,
+   "tz": -12,
+   "file": "tiles/-16_-12.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -11,
+   "file": "tiles/-16_-11.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -13,
+   "file": "tiles/-15_-13.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -14,
+   "file": "tiles/-15_-14.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -13,
+   "file": "tiles/-16_-13.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -10,
+   "file": "tiles/-15_-10.json",
+   "roads": 42,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -10,
+   "file": "tiles/-16_-10.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -9,
+   "file": "tiles/-16_-9.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -11,
+   "file": "tiles/-15_-11.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -10,
+   "file": "tiles/-14_-10.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -9,
+   "file": "tiles/-14_-9.json",
+   "roads": 21,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -11,
+   "file": "tiles/-14_-11.json",
+   "roads": 25,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -11,
+   "file": "tiles/-13_-11.json",
+   "roads": 37,
+   "buildings": 1
+  },
+  {
+   "tx": -14,
+   "tz": -12,
+   "file": "tiles/-14_-12.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -6,
+   "file": "tiles/-16_-6.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": -5,
+   "file": "tiles/-15_-5.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": -12,
+   "file": "tiles/-11_-12.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": -13,
+   "file": "tiles/-12_-13.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": -14,
+   "file": "tiles/-12_-14.json",
+   "roads": 22,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": -14,
+   "file": "tiles/-14_-14.json",
+   "roads": 35,
+   "buildings": 239
+  },
+  {
+   "tx": -14,
+   "tz": -13,
+   "file": "tiles/-14_-13.json",
+   "roads": 30,
+   "buildings": 132
+  },
+  {
+   "tx": 15,
+   "tz": -14,
+   "file": "tiles/15_-14.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -14,
+   "file": "tiles/14_-14.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -13,
+   "file": "tiles/13_-13.json",
+   "roads": 31,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": -12,
+   "file": "tiles/13_-12.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -13,
+   "file": "tiles/14_-13.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": -13,
+   "file": "tiles/10_-13.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -8,
+   "file": "tiles/15_-8.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -13,
+   "file": "tiles/15_-13.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": -12,
+   "file": "tiles/12_-12.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": -8,
+   "file": "tiles/-13_-8.json",
+   "roads": 28,
+   "buildings": 2
+  },
+  {
+   "tx": -12,
+   "tz": -6,
+   "file": "tiles/-12_-6.json",
+   "roads": 28,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": -8,
+   "file": "tiles/-7_-8.json",
+   "roads": 19,
+   "buildings": 19
+  },
+  {
+   "tx": 14,
+   "tz": -12,
+   "file": "tiles/14_-12.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -10,
+   "file": "tiles/15_-10.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": 9,
+   "tz": -14,
+   "file": "tiles/9_-14.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": -14,
+   "file": "tiles/10_-14.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": -10,
+   "file": "tiles/14_-10.json",
+   "roads": 19,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": -11,
+   "file": "tiles/-9_-11.json",
+   "roads": 22,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": -11,
+   "file": "tiles/-5_-11.json",
+   "roads": 5,
+   "buildings": 1
+  },
+  {
+   "tx": 7,
+   "tz": -13,
+   "file": "tiles/7_-13.json",
+   "roads": 11,
+   "buildings": 18
+  },
+  {
+   "tx": 13,
+   "tz": -8,
+   "file": "tiles/13_-8.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 0,
+   "file": "tiles/-16_0.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 0,
+   "file": "tiles/-15_0.json",
+   "roads": 16,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 3,
+   "file": "tiles/-13_3.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 10,
+   "file": "tiles/13_10.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 10,
+   "file": "tiles/14_10.json",
+   "roads": 11,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 9,
+   "file": "tiles/13_9.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 11,
+   "file": "tiles/10_11.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 6,
+   "file": "tiles/-16_6.json",
+   "roads": 19,
+   "buildings": 138
+  },
+  {
+   "tx": -5,
+   "tz": 9,
+   "file": "tiles/-5_9.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 8,
+   "file": "tiles/-5_8.json",
+   "roads": 20,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 7,
+   "file": "tiles/-4_7.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 6,
+   "file": "tiles/-5_6.json",
+   "roads": 27,
+   "buildings": 1
+  },
+  {
+   "tx": -6,
+   "tz": 6,
+   "file": "tiles/-6_6.json",
+   "roads": 14,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 7,
+   "file": "tiles/-13_7.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -14,
+   "tz": 9,
+   "file": "tiles/-14_9.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 3,
+   "file": "tiles/-15_3.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 1,
+   "file": "tiles/-16_1.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": -1,
+   "file": "tiles/-16_-1.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 7,
+   "file": "tiles/-3_7.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 9,
+   "file": "tiles/-4_9.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 12,
+   "file": "tiles/-2_12.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -2,
+   "tz": 13,
+   "file": "tiles/-2_13.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -6,
+   "tz": 11,
+   "file": "tiles/-6_11.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": 10,
+   "file": "tiles/-7_10.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": 11,
+   "file": "tiles/-7_11.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": 10,
+   "file": "tiles/-12_10.json",
+   "roads": 30,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 10,
+   "file": "tiles/15_10.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -7,
+   "tz": 7,
+   "file": "tiles/-7_7.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 3,
+   "file": "tiles/12_3.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -8,
+   "tz": 8,
+   "file": "tiles/-8_8.json",
+   "roads": 9,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 7,
+   "file": "tiles/-5_7.json",
+   "roads": 18,
+   "buildings": 0
+  },
+  {
+   "tx": -6,
+   "tz": 7,
+   "file": "tiles/-6_7.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 3,
+   "file": "tiles/15_3.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 4,
+   "file": "tiles/15_4.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 4,
+   "file": "tiles/14_4.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": 6,
+   "file": "tiles/-9_6.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": -9,
+   "tz": 10,
+   "file": "tiles/-9_10.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 8,
+   "file": "tiles/-10_8.json",
+   "roads": 13,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 9,
+   "file": "tiles/-10_9.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": 7,
+   "file": "tiles/-12_7.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 12,
+   "file": "tiles/-4_12.json",
+   "roads": 17,
+   "buildings": 0
+  },
+  {
+   "tx": -5,
+   "tz": 11,
+   "file": "tiles/-5_11.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 13,
+   "file": "tiles/-4_13.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -13,
+   "tz": 9,
+   "file": "tiles/-13_9.json",
+   "roads": 7,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 10,
+   "file": "tiles/-16_10.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -15,
+   "tz": 10,
+   "file": "tiles/-15_10.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 9,
+   "file": "tiles/-16_9.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 10,
+   "file": "tiles/-10_10.json",
+   "roads": 8,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 10,
+   "file": "tiles/-11_10.json",
+   "roads": 15,
+   "buildings": 0
+  },
+  {
+   "tx": 10,
+   "tz": 4,
+   "file": "tiles/10_4.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 11,
+   "tz": 4,
+   "file": "tiles/11_4.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 12,
+   "tz": 6,
+   "file": "tiles/12_6.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 6,
+   "file": "tiles/13_6.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 13,
+   "tz": 7,
+   "file": "tiles/13_7.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 13,
+   "file": "tiles/-10_13.json",
+   "roads": 2,
+   "buildings": 1
+  },
+  {
+   "tx": -11,
+   "tz": 13,
+   "file": "tiles/-11_13.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -12,
+   "tz": 13,
+   "file": "tiles/-12_13.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 11,
+   "file": "tiles/-10_11.json",
+   "roads": 6,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 9,
+   "file": "tiles/-11_9.json",
+   "roads": 3,
+   "buildings": 0
+  },
+  {
+   "tx": -4,
+   "tz": 8,
+   "file": "tiles/-4_8.json",
+   "roads": 4,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": -4,
+   "file": "tiles/15_-4.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 15,
+   "tz": 13,
+   "file": "tiles/15_13.json",
+   "roads": 10,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 12,
+   "file": "tiles/-11_12.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": -11,
+   "tz": 11,
+   "file": "tiles/-11_11.json",
+   "roads": 12,
+   "buildings": 0
+  },
+  {
+   "tx": -10,
+   "tz": 12,
+   "file": "tiles/-10_12.json",
+   "roads": 1,
+   "buildings": 0
+  },
+  {
+   "tx": 14,
+   "tz": 6,
+   "file": "tiles/14_6.json",
+   "roads": 6,
+   "buildings": 8
+  },
+  {
+   "tx": 15,
+   "tz": 6,
+   "file": "tiles/15_6.json",
+   "roads": 2,
+   "buildings": 4
+  },
+  {
+   "tx": -12,
+   "tz": 12,
+   "file": "tiles/-12_12.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 3,
+   "tz": 11,
+   "file": "tiles/3_11.json",
+   "roads": 5,
+   "buildings": 0
+  },
+  {
+   "tx": -3,
+   "tz": 13,
+   "file": "tiles/-3_13.json",
+   "roads": 21,
+   "buildings": 0
+  },
+  {
+   "tx": -16,
+   "tz": 3,
+   "file": "tiles/-16_3.json",
+   "roads": 2,
+   "buildings": 0
+  },
+  {
+   "tx": 5,
+   "tz": 12,
+   "file": "tiles/5_12.json",
+   "roads": 2,
+   "buildings": 0
+  }
+ ]
+}
