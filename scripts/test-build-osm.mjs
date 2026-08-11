@@ -247,6 +247,7 @@ test('split road pieces stay inside their own tile, and overlap at the seam', ()
       const inside = r.pts.filter(([x, z]) =>
         Math.floor(x / 1000) === entry.tx && Math.floor(z / 1000) === entry.tz)
       assert.ok(inside.length >= 1, `piece in tile ${entry.tx},${entry.tz} has no vertex of its own`)
+      // only the crossing vertex at each end may sit outside this tile
       assert.ok(r.pts.length - inside.length <= 2, 'a piece strayed more than one vertex either side')
     }
   }
@@ -264,6 +265,22 @@ test('the split road is continuous across tile seams', () => {
   for (const p of pieces) for (const n of p.nodes) seen.add(n)
   assert.equal(seen.size, trunkRefs.length, 'tiling lost or duplicated trunk vertices')
   for (const n of trunkRefs) assert.ok(seen.has(n), `node ${n} vanished during tiling`)
+
+  // Neighbouring pieces may share exactly one vertex — the crossing. Any
+  // segment appearing in two pieces would come back as a duplicate parallel
+  // edge once the tiles are merged and welded.
+  const segments = new Map()
+  for (const p of pieces) {
+    for (let i = 1; i < p.nodes.length; i++) {
+      const key = [p.nodes[i - 1], p.nodes[i]].sort().join('-')
+      segments.set(key, (segments.get(key) ?? 0) + 1)
+    }
+  }
+  const duplicated = [...segments.entries()].filter(([, n]) => n > 1)
+  assert.equal(duplicated.length, 0, `segments emitted into two tiles: ${duplicated.map(([k]) => k).join(', ')}`)
+
+  // and the pieces must still cover every original segment exactly once
+  assert.equal(segments.size, trunkRefs.length - 1, 'tiling lost a segment')
 })
 
 test('buildings are filed by centroid, signals by the tile that holds them', () => {

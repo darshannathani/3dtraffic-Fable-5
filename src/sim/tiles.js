@@ -1,0 +1,325 @@
+import { buildGraph } from './graph.js'
+
+/**
+ * Streaming tile world: the map the scene reads, assembled on demand.
+ *
+ * The app has always imported one baked `osm.json` at module load. That works
+ * for a 700 m window and cannot work for Ahmedabad, which `scripts/build-osm.mjs`
+ * cuts into ~850 one-kilometre tiles. This module loads the tiles near a focus
+ * point, drops the ones that fall behind, and hands back a merged feature set
+ * plus a graph built from it.
+ *
+ * Three things it has to get right:
+ *
+ *   FRAMES. Tiles are baked in the CITY frame, whose origin is the middle of
+ *   the bake's bounding box. The scene wants its junction at (0, 0), and
+ *   float precision and camera maths both prefer coordinates near the origin.
+ *   So the world carries a scene origin — a point in the city frame that maps
+ *   to scene (0, 0) — and translates features as it merges them. Moving that
+ *   origin is `rebase()`, and it reports the shift so the renderer can move
+ *   what it has already built rather than rebuilding it.
+ *
+ *   SEAMS. A road crossing a tile boundary is baked as two pieces that share
+ *   the crossing vertex's OSM node id. Merge the two tiles and the graph's
+ *   id-welding joins them back into one edge, with no junction invented at the
+ *   seam — which is why carrying node ids through the bake (Step 1) is what
+ *   makes tiling viable at all.
+ *
+ *   HYSTERESIS. Tiles load inside a radius and are only evicted past a larger
+ *   one, so a camera drifting along a boundary doesn't thrash.
+ *
+ * Nothing here touches the DOM or three.js: the loader is injected, so the
+ * browser passes one built on `fetch` and the tests pass one built on `fs`.
+ */
+
+/** Load beyond the requested radius by this much before evicting. */
+const EVICT_FACTOR = 1.4
+
+const tileKey = (tx, tz) => `${tx},${tz}`
+
+/**
+ * Tile coordinates whose square overlaps the circle (x, z, r), in the frame
+ * the tiles are baked in.
+ */
+export function tilesInRange(x, z, r, size) {
+  const out = []
+  const x0 = Math.floor((x - r) / size)
+  const x1 = Math.floor((x + r) / size)
+  const z0 = Math.floor((z - r) / size)
+  const z1 = Math.floor((z + r) / size)
+  for (let tx = x0; tx <= x1; tx++) {
+    for (let tz = z0; tz <= z1; tz++) {
+      // nearest point of the tile square to the centre
+      const nx = Math.max(tx * size, Math.min(x, (tx + 1) * size))
+      const nz = Math.max(tz * size, Math.min(z, (tz + 1) * size))
+      if (Math.hypot(nx - x, nz - z) <= r) out.push({ tx, tz })
+    }
+  }
+  return out
+}
+
+/** A loader that reads tiles over HTTP, for the browser. */
+export function fetchLoader(base, fetchImpl = globalThis.fetch) {
+  const root = base.endsWith('/') ? base : `${base}/`
+  return async path => {
+    const res = await fetchImpl(root + path)
+    if (!res.ok) throw new Error(`tile fetch failed: ${path} (HTTP ${res.status})`)
+    return res.json()
+  }
+}
+
+export class TileWorld {
+  /**
+   * @param manifest  the bake's manifest.json
+   * @param load      (path) => Promise<json>, relative to the manifest
+   * @param origin    city-frame [x, z] that should sit at scene (0, 0)
+   */
+  constructor(manifest, load, origin = [0, 0]) {
+    this.manifest = manifest
+    this.load = load
+    this.size = manifest.tileSize
+    this.origin = [...origin]
+
+    /** tile key → the raw baked tile, in the CITY frame */
+    this.loaded = new Map()
+    /** tile key → the in-flight promise, so a tile is never fetched twice */
+    this.pending = new Map()
+    /** tile key → manifest entry, for tiles the bake actually wrote */
+    this.available = new Map(
+      manifest.tiles.map(t => [tileKey(t.tx, t.tz), t]),
+    )
+
+    /** bumped whenever the loaded set changes, so callers can memo on it */
+    this.version = 0
+    this._merged = null
+    this._graph = null
+  }
+
+  /**
+   * Open a tile world from a bake directory.
+   *
+   * Returns null when there is no manifest there — that is the normal state of
+   * a checkout that has not run the city bake, and callers are expected to
+   * fall back to the bundled region rather than treat it as an error.
+   */
+  static async open(load, { origin = [0, 0] } = {}) {
+    let manifest
+    try {
+      manifest = await load('manifest.json')
+    } catch {
+      return null
+    }
+    if (!manifest?.tileSize || !Array.isArray(manifest.tiles)) return null
+    return new TileWorld(manifest, load, origin)
+  }
+
+  /** City-frame position of a scene-frame point. */
+  toCity(x, z) {
+    return [x + this.origin[0], z + this.origin[1]]
+  }
+
+  /** Scene-frame position of a city-frame point. */
+  toScene(x, z) {
+    return [x - this.origin[0], z - this.origin[1]]
+  }
+
+  /**
+   * Load every tile within `radius` of a SCENE-frame point, and evict the ones
+   * that have fallen well outside it.
+   *
+   * Resolves once the newly needed tiles are in, reporting what changed so a
+   * caller can rebuild only the affected geometry.
+   */
+  async ensure(x, z, radius) {
+    const [cx, cz] = this.toCity(x, z)
+
+    const wanted = new Set(
+      tilesInRange(cx, cz, radius, this.size)
+        .map(t => tileKey(t.tx, t.tz))
+        .filter(k => this.available.has(k)),
+    )
+
+    const keep = new Set(
+      tilesInRange(cx, cz, radius * EVICT_FACTOR, this.size)
+        .map(t => tileKey(t.tx, t.tz)),
+    )
+
+    const removed = []
+    for (const k of this.loaded.keys()) {
+      if (keep.has(k)) continue
+      this.loaded.delete(k)
+      removed.push(k)
+    }
+
+    const added = []
+    await Promise.all([...wanted].map(async k => {
+      if (this.loaded.has(k)) return
+      let job = this.pending.get(k)
+      if (!job) {
+        job = this.load(this.available.get(k).file)
+          .finally(() => this.pending.delete(k))
+        this.pending.set(k, job)
+      }
+      try {
+        const tile = await job
+        // a rebase or eviction may have moved on while this was in flight
+        if (!this.loaded.has(k)) {
+          this.loaded.set(k, tile)
+          added.push(k)
+        }
+      } catch (err) {
+        // one bad tile must not take the whole scene down with it
+        console.warn(`[tiles] ${k} failed to load: ${err.message}`)
+      }
+    }))
+
+    if (added.length || removed.length) this._invalidate()
+    return { added, removed }
+  }
+
+  /**
+   * Move the scene origin, so the camera never strays far from (0, 0).
+   *
+   * Returns the shift in SCENE metres that the caller must apply to anything
+   * it has already placed: everything the world reports afterwards is measured
+   * from the new origin, so already-built geometry has to move by `delta` to
+   * stay where it was on the ground.
+   */
+  rebase(cityX, cityZ) {
+    const dx = cityX - this.origin[0]
+    const dz = cityZ - this.origin[1]
+    if (!dx && !dz) return { dx: 0, dz: 0 }
+    this.origin = [cityX, cityZ]
+    this._invalidate()
+    return { dx: -dx, dz: -dz }
+  }
+
+  _invalidate() {
+    this._merged = null
+    this._graph = null
+    this.version++
+  }
+
+  /**
+   * Everything currently loaded, translated into the scene frame.
+   *
+   * Roads keep their node ids, which is what lets the graph weld the two
+   * halves of a seam-crossing road back together.
+   */
+  get features() {
+    if (this._merged) return this._merged
+
+    const roads = []
+    const buildings = []
+    const signals = new Set()
+    const [ox, oz] = this.origin
+    const shift = pts => pts.map(([x, z]) => [x - ox, z - oz])
+
+    for (const tile of this.loaded.values()) {
+      for (const r of tile.roads ?? []) roads.push({ ...r, pts: shift(r.pts) })
+      for (const b of tile.buildings ?? []) buildings.push({ ...b, pts: shift(b.pts) })
+      // a signal on a seam is listed by both tiles
+      for (const s of tile.signals ?? []) signals.add(s)
+    }
+
+    this._merged = { roads, buildings, signals: [...signals] }
+    return this._merged
+  }
+
+  /** The graph over everything currently loaded. Rebuilt only when it moves. */
+  get graph() {
+    if (!this._graph) this._graph = buildGraph(this.features)
+    return this._graph
+  }
+
+  /** Tile keys currently resident, for tests and diagnostics. */
+  get residentTiles() {
+    return [...this.loaded.keys()].sort()
+  }
+
+  get stats() {
+    const f = this.features
+    return {
+      tiles: this.loaded.size,
+      roads: f.roads.length,
+      buildings: f.buildings.length,
+      signals: f.signals.length,
+      version: this.version,
+    }
+  }
+}
+
+/**
+ * Open the best map available: the streamed city if the bake has been run,
+ * otherwise the bundled region.
+ *
+ * This is the single entry point the scene should use. A fresh checkout has no
+ * `public/osm/`, and must keep working — so a missing manifest is a normal
+ * outcome, not a failure, and the caller gets a region world with the same
+ * surface. `world.streaming` says which one came back.
+ */
+export async function openWorld({
+  base = '/osm',
+  region,
+  fetchImpl = globalThis.fetch,
+  origin = [0, 0],
+} = {}) {
+  if (fetchImpl) {
+    try {
+      const tiled = await TileWorld.open(fetchLoader(base, fetchImpl), { origin })
+      if (tiled) {
+        tiled.streaming = true
+        return tiled
+      }
+    } catch (err) {
+      console.warn(`[tiles] could not open ${base}, falling back to the bundled region: ${err.message}`)
+    }
+  }
+  if (!region) throw new Error('no tiles at ' + base + ' and no bundled region to fall back to')
+  const single = regionWorld(region)
+  single.streaming = false
+  return single
+}
+
+/**
+ * Wrap a single baked region (the bundled `src/data/osm.json`) in the same
+ * interface, so callers can be written against one shape whether or not the
+ * city bake has been run.
+ *
+ * A region is already in the scene frame with the focus at the origin, so
+ * there is nothing to load, evict or rebase.
+ */
+export function regionWorld(region) {
+  let graph = null
+  return {
+    manifest: null,
+    size: Infinity,
+    origin: [0, 0],
+    version: 0,
+    toCity: (x, z) => [x, z],
+    toScene: (x, z) => [x, z],
+    async ensure() { return { added: [], removed: [] } },
+    rebase() { return { dx: 0, dz: 0 } },
+    get features() {
+      return {
+        roads: region.roads ?? [],
+        buildings: region.buildings ?? [],
+        signals: region.signals ?? [],
+      }
+    },
+    get graph() {
+      if (!graph) graph = buildGraph(this.features)
+      return graph
+    },
+    get residentTiles() { return [] },
+    get stats() {
+      return {
+        tiles: 0,
+        roads: region.roads?.length ?? 0,
+        buildings: region.buildings?.length ?? 0,
+        signals: region.signals?.length ?? 0,
+        version: 0,
+      }
+    },
+  }
+}

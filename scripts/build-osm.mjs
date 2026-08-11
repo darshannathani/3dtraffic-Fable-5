@@ -351,8 +351,13 @@ async function writeTiles(opts, rawRoads, rawBuildings, signals) {
     for (let i = 1; i < rec.pts.length; i++) {
       const k = tileOf(rec.pts[i][0], rec.pts[i][1])
       if (k === key) continue
-      flush(start, i)      // include the crossing vertex in the tile we leave
-      start = i - 1        // …and in the one we enter
+      // The crossing vertex goes into BOTH pieces and is the only thing they
+      // share: the piece we are closing runs up to it, the next one starts
+      // from it. Restarting at i - 1 instead would emit the boundary-crossing
+      // segment twice, which merges back into a duplicate parallel edge as
+      // soon as two neighbouring tiles are loaded together.
+      flush(start, i)
+      start = i
       key = k
     }
     flush(start, rec.pts.length - 1)
