@@ -255,6 +255,46 @@ bundled region it is still clipped to `SCATTER_R` about the origin, because
 that world is one unbounded chunk and the clip is the only thing making the
 count finite.
 
+**The at-grade street lights are back.** Of the 92 lamps `networkLamps()` lays
+out, only the 23 on the flyover deck used to survive: the lateral offsets are
+measured from photographs of the junction and stopped being true the moment the
+arms became as wide as the graph says they are, so all 69 at-grade lamps landed
+inside a road corridor and `pointClear()` deleted them. Rather than re-tuning
+constants that would drift again at the next junction, each lamp now carries an
+outward normal and `standClear()` walks it out until it finds verge — 81 of 92
+place, 58 of them shoved a median of 3 m. The 11 that find no room within 12 m
+are dropped, which is the honest answer for a lamp inside a dual carriageway.
+
+**Panning only ever moves the frame, never the subject.** The network stays
+anchored to wherever the scene opened, so pan far enough and you are looking at
+streamed tiles around a junction whose flyover, lamps and traffic are all
+kilometres behind you. Making the anchor follow the camera — re-centring on the
+nearest major junction — is the next real feature, and it is a bigger decision
+than it looks: it changes what the sim is simulating, and the HUD's title with
+it.
+
+**A rebase repositions the layers one frame late.** `world.rebase()` and the
+camera shift happen in the frame callback; the layer groups are repositioned by
+a React effect after the next render. There is a single frame where the camera
+is in the new frame and the geometry is in the old one. Nobody has seen it —
+rebases are ~1.2 km apart — but that is where to look if a flicker is ever
+reported while panning.
+
+**The hand-traced footprints are region-only.** `customBuildings` (SATYAMEV
+ELITE and its rooftop name board) are projected about the bundled region's
+origin, so `createChunkIndex` adds them only when the world is not streaming —
+in a streamed city they would land in the Arabian Sea. Re-projecting them into
+the city frame, or better, getting them into the bake, is what the streamed
+scene needs before it can replace the region one.
+
+**The tree scatter and the ground follow different things.** The ground disc
+tracks the camera (and reaches `GROUND_R` = 1300 m, enough to cover every tile
+that can still be resident after eviction). The loose tree scatter is per chunk
+and unbounded in a streamed world, so it extends as far as the tiles do. In the
+bundled region it is still clipped to `SCATTER_R` about the origin, because
+that world is one unbounded chunk and the clip is the only thing making the
+count finite.
+
 **Every at-grade street light is culled, and has been for a while.** Of the
 89 lamps `networkLamps()` lays out, only the 23 on the flyover deck survive:
 `pointClear()` rejects all 44 flanking the service roads and all 22 along
