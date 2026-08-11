@@ -1,0 +1,111 @@
+name: Bake city map
+
+# Runs the OSM bake on a GitHub runner and reports what came out.
+#
+# The bake needs to download a state-sized .osm.pbf extract, which many
+# corporate networks and sandboxes block. Runners have open egress, so this is
+# the reliable way to get a real bake without needing it locally.
+#
+# Nothing is committed: the tiles and the density summary come back as build
+# artifacts, and the summary is also printed on the run page.
+
+on:
+  workflow_dispatch:
+    inputs:
+      extract_url:
+        description: 'OSM extract to bake from'
+        default: 'https://download.openstreetmap.fr/extracts/asia/india/gujarat.osm.pbf'
+        required: true
+      bbox:
+        description: 'Area to bake — south,west,north,east (blank = Ahmedabad)'
+        default: ''
+        required: false
+      focus:
+        description: 'Scene origin — lat,lon (blank = Vakil Bridge)'
+        default: ''
+        required: false
+      tile_size:
+        description: 'Tile edge in metres'
+        default: '1000'
+        required: false
+      upload_tiles:
+        description: 'Also upload the full tile set (large)'
+        type: boolean
+        default: false
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download the extract
+        id: download
+        run: |
+          set -o pipefail
+          echo "Fetching ${{ inputs.extract_url }}"
+          curl -fL --retry 3 --retry-delay 5 -o extract.osm.pbf "${{ inputs.extract_url }}"
+          ls -lh extract.osm.pbf
+
+      - name: Show what the server actually offers
+        # A 404 here almost always means the filename differs; listing the
+        # directory is more useful than the bare curl error.
+        if: failure() && steps.download.outcome == 'failure'
+        run: |
+          dir=$(dirname "${{ inputs.extract_url }}")
+          echo "Could not fetch that file. Contents of $dir:"
+          curl -sL "$dir/" | grep -oE 'href="[^"]+\.osm\.pbf"' | sort -u || true
+
+      - name: Bake
+        env:
+          # a state-sized extract keeps a few million in-box nodes resident
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          args=(--pbf extract.osm.pbf --tile-size "${{ inputs.tile_size }}")
+          [ -n "${{ inputs.bbox }}" ]  && args+=(--bbox "${{ inputs.bbox }}")
+          [ -n "${{ inputs.focus }}" ] && args+=(--focus "${{ inputs.focus }}")
+          echo "node scripts/build-osm.mjs ${args[@]}"
+          node scripts/build-osm.mjs "${args[@]}"
+
+      - name: Summarise the tiles
+        run: |
+          node scripts/tile-stats.mjs public/osm | tee tile-stats.txt
+          {
+            echo '## Tile density'
+            echo '```'
+            cat tile-stats.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the baked region still builds a junction
+        # The region is what the app renders. If the graph can't find a
+        # junction in it, the bake produced something the scene cannot use.
+        run: node --test src/sim/network.test.js src/sim/graph.test.js
+
+      - name: Upload the manifest and summary
+        # always: if the junction check above failed, these are exactly what
+        # is needed to work out why
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bake-summary
+          path: |
+            public/osm/manifest.json
+            tile-stats.txt
+            src/data/osm.json
+
+      - name: Upload the full tile set
+        if: inputs.upload_tiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: bake-tiles
+          path: public/osm
