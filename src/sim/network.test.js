@@ -16,10 +16,14 @@ import {
   armCurve, armPoints, armAngle, armBearing,
   armByBearing, armIndexByBearing, armLanes, armHalfWidth,
   spCenterline, deckProfile, WORK_R, DECK_Y,
+  createNetwork, defaultNetwork,
 } from './network.js'
 import { buildRoutes } from './routes.js'
 import { TrafficSim } from './traffic.js'
+import { regionWorld } from './tiles.js'
+import { buildGraph } from './graph.js'
 import { JUNCTION } from '../config.js'
+import osm from '../data/osm.json' with { type: 'json' }
 
 // ── the junction ──────────────────────────────────────────────────────
 
@@ -237,5 +241,121 @@ test('buses only ever run on routes that allow them', () => {
   for (const v of sim.vehicles) {
     const types = sim.routes[v.route].types
     if (types) assert.ok(types.includes(v.type), `type ${v.type} on a route restricted to ${types}`)
+  }
+})
+
+// ── the factory the module-level exports are one instance of ──────────
+//
+// The scene's junction used to be computed at module load from the bundled
+// region, which meant a streaming world could load whatever it liked and the
+// scene would still be built around one hard-coded intersection. These guard
+// the property that makes streaming possible: a network is a value derived
+// from a source of roads and a focus point, and nothing about it is tied to
+// the origin or to `src/data/osm.json`.
+
+/** The bundled region translated bodily across the city frame. */
+const shifted = (dx, dz) => ({
+  roads: osm.roads.map(r => ({ ...r, pts: r.pts.map(([x, z]) => [x + dx, z + dz]) })),
+  signals: osm.signals,
+})
+
+test('the module-level exports are just one instance of the factory', () => {
+  const built = createNetwork(osm)
+  assert.equal(built.armCount, armCount)
+  assert.equal(built.hasBridge, hasBridge)
+  assert.deepEqual(built.arms.map(a => a.name), arms.map(a => a.name))
+  assert.deepEqual(built.arms.map(a => a.bearing), arms.map(a => a.bearing))
+  assert.ok(Math.hypot(built.junction.x - junction.x, built.junction.z - junction.z) < 1e-9)
+})
+
+test('a network can be built around a focus that is not the origin', () => {
+  const away = createNetwork(shifted(2000, -1500), { focus: [2000, -1500] })
+  assert.ok(away, 'no junction found at the shifted focus')
+
+  // same junction, same arms, just 2.5 km away
+  assert.equal(away.armCount, armCount)
+  assert.deepEqual(away.arms.map(a => a.name), arms.map(a => a.name))
+  away.arms.forEach((a, i) => {
+    assert.ok(Math.abs(a.bearing - arms[i].bearing) < 1e-6, `arm ${i} changed bearing`)
+    assert.ok(Math.abs(a.length - arms[i].length) < 1e-6, `arm ${i} changed length`)
+  })
+  assert.equal(away.JC.x, 2000)
+  assert.equal(away.JC.z, -1500)
+})
+
+test('the through axis is clipped about the focus, not about the origin', () => {
+  const away = createNetwork(shifted(2000, -1500), { focus: [2000, -1500] })
+  const here = spCenterline()
+  const there = away.spCenterline()
+  assert.ok(
+    Math.abs(there.getLength() - here.getLength()) < 1,
+    `axis is ${there.getLength().toFixed(0)} m away from the origin vs ` +
+    `${here.getLength().toFixed(0)} m at it`,
+  )
+  // and it really is out where the roads were moved to
+  const mid = there.getPointAt(0.5)
+  assert.ok(Math.hypot(mid.x - 2000, mid.z + 1500) < WORK_R)
+})
+
+test('the deck is found wherever the bridge is, not only at the origin', () => {
+  const away = createNetwork(shifted(2000, -1500), { focus: [2000, -1500] })
+  assert.equal(away.hasBridge, hasBridge)
+  const L = away.spCenterline().getLength()
+  assert.ok(Math.abs(away.deckProfile(L / 2) - deckProfile(spCenterline().getLength() / 2)) < 0.2)
+})
+
+test('a world is a valid source, so the scene can follow the streamed map', () => {
+  const built = createNetwork(regionWorld(osm))
+  assert.ok(built, 'no junction found in the world')
+  assert.equal(built.armCount, armCount)
+  assert.deepEqual(built.arms.map(a => a.name), arms.map(a => a.name))
+})
+
+test('a prebuilt graph is used as given, not rebuilt', () => {
+  const graph = buildGraph(osm)
+  const built = createNetwork({ graph, roads: osm.roads })
+  assert.equal(built.graph, graph, 'the factory rebuilt a graph it was handed')
+  assert.equal(built.armCount, armCount)
+  assert.equal(built.hasBridge, hasBridge, 'the flyover was not found through the roads')
+})
+
+test('empty country returns null rather than throwing', () => {
+  // Assert on a scalar, never on the network itself: a failed comparison
+  // would have node pretty-print the whole graph, which is a hang, not a
+  // test failure.
+  assert.equal(createNetwork({ roads: [] }) === null, true)
+})
+
+test('a focus with no junction near it still falls back to the nearest one', () => {
+  // `principalJunction` searches a radius and then falls back to the nearest
+  // junction anywhere, so a focus out in the desert gets the region's junction
+  // rather than nothing. Distances are then measured from the FOCUS, so the
+  // scene clips down to whatever is within reach of it — which is nothing.
+  const far = createNetwork(osm, { focus: [50_000, 50_000] })
+  assert.equal(far === null, false, 'the fallback stopped finding a junction')
+  assert.equal(far.armCount, armCount)
+  assert.equal(far.hasBridge, false, 'a bridge 70 km away is not this scene\'s flyover')
+})
+
+test('the bundled region insists on having a junction', () => {
+  assert.throws(() => createNetwork({ roads: [] }, { required: true }), /No junction found/)
+})
+
+test('a smaller working radius makes a smaller scene', () => {
+  const small = createNetwork(osm, { workR: 150 })
+  for (const a of small.arms) assert.ok(a.length <= 151, `arm runs ${a.length.toFixed(0)} m`)
+  assert.ok(small.spCenterline().getLength() < spCenterline().getLength())
+  assert.equal(small.workR, 150)
+})
+
+test('the instance accessors agree with the module-level ones', () => {
+  for (const a of arms) {
+    assert.deepEqual(defaultNetwork.armPoints(a.index), armPoints(a.index))
+    assert.equal(defaultNetwork.armAngle(a.index), armAngle(a.index))
+    assert.equal(defaultNetwork.armBearing(a.index), armBearing(a.index))
+    assert.equal(defaultNetwork.armLanes(a.index), armLanes(a.index))
+    assert.equal(defaultNetwork.armHalfWidth(a.index), armHalfWidth(a.index))
+    assert.equal(defaultNetwork.armIndexByBearing(a.bearing), armIndexByBearing(a.bearing))
+    assert.equal(defaultNetwork.armByBearing(a.bearing)?.index, armByBearing(a.bearing)?.index)
   }
 })
