@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test scripts/test-*.mjs src/sim/*.test.js",
+    "test": "node --test scripts/test-*.mjs src/sim/*.test.js src/render/*.test.js",
     "bake": "node scripts/build-osm.mjs"
   },
   "dependencies": {
