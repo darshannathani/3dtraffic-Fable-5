@@ -32,11 +32,18 @@ on:
         description: 'Also upload the full tile set (large)'
         type: boolean
         default: false
+      commit_tiles:
+        description: 'Commit the tiles into the repo, so a deploy can serve them'
+        type: boolean
+        default: false
 
 jobs:
   bake:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      # only needed by the commit step below; the bake itself reads nothing
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -114,6 +121,28 @@ jobs:
             public/osm/manifest.json
             tile-stats.txt
             src/data/osm.json
+
+      - name: Commit the tiles
+        # The app falls back to the bundled single region when public/osm/ is
+        # absent, so a deploy shows one junction until the tiles are actually
+        # in the repo. Downloading 877 files and committing them by hand is
+        # awkward behind a corporate proxy; the runner already has them.
+        if: inputs.commit_tiles
+        run: |
+          git config user.name  'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -f public/osm src/data/osm.json
+          if git diff --cached --quiet; then
+            echo 'Tiles are already current — nothing to commit.'
+            exit 0
+          fi
+          tiles=$(find public/osm/tiles -name '*.json' | wc -l)
+          git commit -m "Bake ${tiles} map tiles for ${{ inputs.bbox || 'Ahmedabad' }}
+
+          Produced by the Bake city map workflow so a deploy can serve the
+          streamed city rather than falling back to the single bundled region.
+          Includes the re-baked focus region, which carries OSM node ids."
+          git push origin HEAD:${{ github.ref_name }}
 
       - name: Upload the full tile set
         # always(): a plain `if:` is skipped once an earlier step has failed,
