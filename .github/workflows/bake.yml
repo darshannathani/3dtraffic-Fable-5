@@ -116,7 +116,9 @@ jobs:
             src/data/osm.json
 
       - name: Upload the full tile set
-        if: inputs.upload_tiles
+        # always(): a plain `if:` is skipped once an earlier step has failed,
+        # so a failing verification step would silently cost you the tiles
+        if: always() && inputs.upload_tiles
         uses: actions/upload-artifact@v4
         with:
           name: bake-tiles
