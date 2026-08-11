@@ -15,7 +15,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-import { TileWorld, tilesInRange, regionWorld, openWorld } from './tiles.js'
+import { TileWorld, tilesInRange, regionWorld, openWorld, NEAR_RADIUS } from './tiles.js'
 import { writeSimplePbf } from '../../scripts/lib/make-test-pbf.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -65,6 +65,11 @@ ways.push({
   refs: [...northRefs, trunkRefs[20], ...southRefs],
   tags: { highway: 'primary', name: 'Cross Road' },
 })
+
+// An isolated road out in the corner of the bake. It is loaded when the whole
+// city is resident but sits well outside any near band, which is what lets the
+// near-band tests show a real subset. Isolated, so it forms no junction.
+way({ highway: 'residential', name: 'Far Lane' }, [[2100, 2100], [2250, 2100], [2400, 2100]])
 
 // A building in a far tile, so eviction has something distinctive to drop.
 const farRefs = [[1500, 1500], [1530, 1500], [1530, 1530], [1500, 1530]].map(([x, z]) => {
@@ -381,4 +386,77 @@ test('openWorld refuses to return an empty world', async () => {
     () => openWorld({ region: null, fetchImpl: fakeFetch(join(dir, 'nope')) }),
     /no bundled region/,
   )
+})
+
+// ── the near band: what the sim routes on ─────────────────────────────
+
+test('nearGraph covers only the roads around the point', async () => {
+  const world = await openTiles()
+  // far enough to pull in the corner tile holding Far Lane, so the near band
+  // has something loaded that it must exclude
+  await world.ensure(0, 0, 4000)
+
+  const whole = world.graph
+  const near = world.nearGraph(0, 0, 400)
+  assert.ok(near.edges.length < whole.edges.length,
+    'the near band should be a strict subset of everything loaded')
+  assert.ok(near.edges.length > 0, 'the near band is empty at the junction')
+
+  // nothing kept may lie entirely outside the radius
+  for (const e of near.edges) {
+    assert.ok(
+      e.pts.some(([x, z]) => Math.hypot(x, z) <= 400 + 1),
+      `an edge with no vertex inside 400 m was kept (${e.name ?? e.cls})`,
+    )
+  }
+})
+
+test('a road crossing the near boundary stays whole', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 2600)
+  // the 4 km trunk runs straight through the junction, so it must survive
+  // as a road that continues past the band rather than being clipped short
+  const near = world.nearGraph(0, 0, 400)
+  const trunk = near.edges.filter(e => e.name === 'Ring Road')
+  assert.ok(trunk.length > 0, 'the trunk was dropped from the near band')
+  const longest = Math.max(...trunk.map(e => e.length))
+  assert.ok(longest > 400, `the trunk was clipped to ${longest.toFixed(0)} m at the boundary`)
+})
+
+test('a wider band takes in more road', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 2600)
+  const small = world.nearGraph(0, 0, 300).edges.length
+  const big = world.nearGraph(0, 0, 1500).edges.length
+  assert.ok(big >= small, `${small} → ${big} edges as the band grew`)
+})
+
+test('nearGraph is cached, and dropped when the world moves', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 2600)
+
+  const a = world.nearGraph(0, 0)
+  assert.equal(world.nearGraph(0, 0), a, 'rebuilt for an unchanged world and point')
+  // small camera nudges must not force a rebuild either
+  assert.equal(world.nearGraph(8, 8), a, 'a few metres of movement forced a rebuild')
+
+  assert.notEqual(world.nearGraph(0, 0, 900), a, 'a different radius must rebuild')
+
+  world.rebase(400, 0)
+  assert.notEqual(world.nearGraph(0, 0), a, 'the near graph survived a rebase')
+})
+
+test('the near band defaults to the size the real bake justified', async () => {
+  assert.equal(NEAR_RADIUS, 500)
+  const world = await openTiles()
+  await world.ensure(0, 0, 2600)
+  assert.equal(world.nearGraph(0, 0), world.nearGraph(0, 0, NEAR_RADIUS))
+})
+
+test('regionWorld offers the same near band', async () => {
+  const world = regionWorld(JSON.parse(readFileSync(join(dir, 'region.json'), 'utf8')))
+  const near = world.nearGraph(0, 0, 400)
+  assert.ok(near.edges.length > 0)
+  assert.equal(world.nearGraph(0, 0, 400), near, 'the region near graph should be cached')
+  assert.ok(near.edges.length <= world.graph.edges.length)
 })

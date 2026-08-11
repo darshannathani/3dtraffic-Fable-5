@@ -35,6 +35,17 @@ import { buildGraph } from './graph.js'
 /** Load beyond the requested radius by this much before evicting. */
 const EVICT_FACTOR = 1.4
 
+/**
+ * How far out vehicles are actually simulated, in metres.
+ *
+ * Sized from the real Ahmedabad bake rather than guessed: at the busiest point
+ * of the city a 500 m radius holds ~1,000 roads and a 1 km radius ~2,456. The
+ * graph build scales roughly linearly with vertices, so the smaller band keeps
+ * a rebuild inside a frame budget the sim can absorb while the larger one does
+ * not. Geometry is still drawn well beyond this.
+ */
+export const NEAR_RADIUS = 500
+
 const tileKey = (tx, tz) => `${tx},${tz}`
 
 /**
@@ -65,6 +76,20 @@ export function fetchLoader(base, fetchImpl = globalThis.fetch) {
     const res = await fetchImpl(root + path)
     if (!res.ok) throw new Error(`tile fetch failed: ${path} (HTTP ${res.status})`)
     return res.json()
+  }
+}
+
+/** Roads and signals with at least one vertex inside the circle. */
+function featuresWithin(features, x, z, radius) {
+  const r2 = radius * radius
+  const inside = pts => pts.some(([px, pz]) => {
+    const dx = px - x
+    const dz = pz - z
+    return dx * dx + dz * dz <= r2
+  })
+  return {
+    roads: features.roads.filter(r => inside(r.pts)),
+    signals: features.signals,
   }
 }
 
@@ -197,6 +222,10 @@ export class TileWorld {
   _invalidate() {
     this._merged = null
     this._graph = null
+    // the near cache keys on `version`, so it falls out on its own, but drop
+    // the reference too rather than pinning a stale graph in memory
+    this._near = null
+    this._nearKey = null
     this.version++
   }
 
@@ -226,10 +255,39 @@ export class TileWorld {
     return this._merged
   }
 
-  /** The graph over everything currently loaded. Rebuilt only when it moves. */
+  /**
+   * The graph over everything currently loaded. Rebuilt only when it moves.
+   *
+   * At city scale this is the WRONG thing to route on — see `nearGraph`.
+   * Keep it for whole-view queries that genuinely need every road.
+   */
   get graph() {
     if (!this._graph) this._graph = buildGraph(this.features)
     return this._graph
+  }
+
+  /**
+   * The graph over only the roads within `radius` of a point.
+   *
+   * Vehicles are simulated in a band around the camera; everything beyond it
+   * is drawn, not driven. Building the graph over the whole resident set
+   * conflates the two and does not scale: the real Ahmedabad bake puts 2,456
+   * roads inside a 1 km view of the busiest junction, and welding, splitting
+   * and clustering that many costs well over 100 ms — a visible stall every
+   * time a tile crosses the loading radius. At `NEAR_RADIUS` it is roughly a
+   * thousand roads, which is the budget the sim can afford to rebuild.
+   *
+   * A road is kept when ANY of its vertices falls inside, so a road crossing
+   * the boundary stays whole rather than being clipped into a dead end.
+   */
+  nearGraph(x = 0, z = 0, radius = NEAR_RADIUS) {
+    // Cache on a coarse position: the near set only changes meaningfully every
+    // few tens of metres, and rebuilding per frame would defeat the purpose.
+    const key = `${Math.round(x / 25)},${Math.round(z / 25)},${radius},${this.version}`
+    if (this._nearKey === key) return this._near
+    this._nearKey = key
+    this._near = buildGraph(featuresWithin(this.features, x, z, radius))
+    return this._near
   }
 
   /** Tile keys currently resident, for tests and diagnostics. */
@@ -291,6 +349,8 @@ export async function openWorld({
  */
 export function regionWorld(region) {
   let graph = null
+  let near = null
+  let nearKey = null
   return {
     manifest: null,
     size: Infinity,
@@ -310,6 +370,14 @@ export function regionWorld(region) {
     get graph() {
       if (!graph) graph = buildGraph(this.features)
       return graph
+    },
+    nearGraph(x = 0, z = 0, radius = NEAR_RADIUS) {
+      const key = `${Math.round(x / 25)},${Math.round(z / 25)},${radius}`
+      if (nearKey !== key) {
+        nearKey = key
+        near = buildGraph(featuresWithin(this.features, x, z, radius))
+      }
+      return near
     },
     get residentTiles() { return [] },
     get stats() {
