@@ -94,6 +94,22 @@ test('a flyover crossing a road does not become a junction with it', () => {
   assert.equal(g.junctions.length, 0, 'the flyover fused to the road beneath it')
 })
 
+test('a bridge and the road below never weld, even at identical coordinates', () => {
+  // the hard case: the crossing point is a vertex on BOTH ways, at exactly the
+  // same x/z, with node ids that differ. Only `layer` says they do not meet.
+  const g = buildGraph({
+    roads: [
+      road('trunk', 'Flyover', [[0, -200], [0, 0], [0, 200]], {
+        bridge: true, layer: 1, nodes: [1, 2, 3],
+      }),
+      road('primary', 'Below', [[-200, 0], [0, 0], [200, 0]], { nodes: [4, 5, 6] }),
+    ],
+  })
+  assert.equal(g.junctions.length, 0, 'the flyover fused to the road beneath it')
+  const at = g.nodes.filter(n => Math.hypot(n.x, n.z) < 0.01)
+  assert.equal(at.length, 2, 'the crossing should be two nodes at one point, not one')
+})
+
 test('a ramp sharing an OSM node id does join the road it lands on', () => {
   const g = buildGraph({
     roads: [
@@ -331,13 +347,33 @@ test('the Vakil Bridge junction is found at the scene origin with four arms', ()
   }
 })
 
-test('the flyover never joins the roads it passes over', () => {
+test('a bridge joins an at-grade road only where OSM says it does', () => {
   const g = buildGraph(osm)
-  const mixed = g.junctions.filter(j => {
-    const inc = j.nodes.flatMap(n => g.edgesAt(n))
-    return inc.some(e => e.bridge) && inc.some(e => !e.bridge)
-  })
-  assert.equal(mixed.length, 0, 'a bridge edge welded into an at-grade junction')
+  for (const j of g.junctions) {
+    const inc = [...new Set(j.nodes.flatMap(n => g.edgesAt(n)))]
+    const bridges = inc.filter(e => e.bridge)
+    const grade = inc.filter(e => !e.bridge)
+    if (!bridges.length || !grade.length) continue
+
+    // Mixing the two is legitimate in exactly one place: where a ramp touches
+    // down, and OSM gives the bridge way and the surface way the SAME node id.
+    // What must never happen is the two being fused by proximity, which is how
+    // a flyover ends up joined to the road it merely passes over — and that is
+    // what this checks. (An earlier version of this test simply banned any
+    // bridge/at-grade junction, which held only because the region predated
+    // node ids; a real city has ramps.)
+    const shared = j.nodes.some(n => {
+      const id = g.nodes[n].osmId
+      return id != null &&
+        bridges.some(e => e.nodes?.includes(id)) &&
+        grade.some(e => e.nodes?.includes(id))
+    })
+    assert.ok(
+      shared,
+      `bridge and at-grade fused at (${j.x.toFixed(0)}, ${j.z.toFixed(0)}) ` +
+      'with no shared OSM node — they were welded by proximity, not by the map',
+    )
+  }
 })
 
 test('the through arms of the real junction reach scene depth', () => {
