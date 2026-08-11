@@ -16,10 +16,25 @@ import { mulberry32 } from './scatter.js'
  * lay the whole thing out and then filter by `inBounds`.
  */
 
-/** How far the ground disc reaches. Nothing may be planted beyond its rim. */
-export const GROUND_R = 560
+/**
+ * How far the ground disc reaches.
+ *
+ * It has to cover every tile that can be resident, not just the ones being
+ * loaded: a tile is evicted at 1.4x the load radius, so geometry lingers well
+ * beyond it, and anything standing past the rim of the ground is standing on
+ * the sky. Fog closes in long before this, so the extra ground costs a few
+ * hundred fogged pixels and buys a horizon that survives panning.
+ */
+export const GROUND_R = 1300
 
-/** Where the loose scatter stops — inside the ground, around the junction. */
+/**
+ * Where the loose scatter stops in a NON-streaming world.
+ *
+ * The bundled region is one unbounded chunk, so without a radius the scatter
+ * would have no finite area to cover. A streamed world does not need this —
+ * its tiles already bound it — and passing it there would leave a treeless
+ * ring around every junction you panned to.
+ */
 export const SCATTER_R = 340
 
 /** Loose scatter density, before anything is rejected as unplantable. */

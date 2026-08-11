@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useWorld } from '../hooks/useWorld.jsx'
 import { useChunkLayers } from '../render/useChunkLayers.js'
@@ -131,13 +131,16 @@ export default function Nature({ env }) {
 
   const greenery = useMemo(() => networkGreenery(network), [network])
 
-  const root = useChunkLayers(useCallback((features, layer, { key, bounds, chunkIndex }) => {
+  const root = useChunkLayers(useCallback((features, layer, { key, bounds, world, chunkIndex }) => {
     const index = chunkIndex()
     if (!index) return
 
-    // the trees this chunk scatters for itself, seeded from its own key
+    // The trees this chunk scatters for itself, seeded from its own key. A
+    // streamed chunk is bounded by its tile, so it needs no radius; the
+    // region is one unbounded chunk and does.
     const rnd = chunkRandom(key, 1)
-    const loose = scatterInBounds(bounds, { perKm2: BLOCK_TREES_PER_KM2, maxR: SCATTER_R, rnd })
+    const maxR = world?.streaming ? Infinity : SCATTER_R
+    const loose = scatterInBounds(bounds, { perKm2: BLOCK_TREES_PER_KM2, maxR, rnd })
       .map(([x, z]) => ({ x, z, margin: 3, s: 0.7 + rnd() * 1.1, tone: rnd() }))
 
     const trees = [
@@ -169,6 +172,22 @@ export default function Nature({ env }) {
   const groundTex = useMemo(groundTexture, [])
   useEffect(() => () => groundTex.dispose(), [groundTex])
 
+  // The ground follows the camera, or panning walks you off the edge of the
+  // world and the city is left floating over sky. Snapped to the texture's
+  // world period so the mottling stays put on the ground instead of sliding
+  // along with the disc.
+  const groundRef = useRef()
+  const controls = useThree(s => s.controls)
+  const camera = useThree(s => s.camera)
+  const PERIOD = (GROUND_R * 2) / 9
+  useFrame(() => {
+    const g = groundRef.current
+    if (!g) return
+    const t = controls?.target ?? camera.position
+    g.position.x = Math.round(t.x / PERIOD) * PERIOD
+    g.position.z = Math.round(t.z / PERIOD) * PERIOD
+  })
+
   // wet earth: simply darkens when it rains (no env map to reflect anyway)
   const groundColor = `#${new THREE.Color('#ffffff').lerp(new THREE.Color('#7d7468'), wet).getHexString()}`
 
@@ -186,10 +205,8 @@ export default function Nature({ env }) {
 
   return (
     <group>
-      {/* dusty ground plane. Still one disc about the origin: it has to
-          follow the camera before the city can stream properly, which is
-          part of the App.jsx work. */}
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
+      {/* dusty ground plane, kept under the camera */}
+      <mesh ref={groundRef} rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
         <circleGeometry args={[GROUND_R, 64]} />
         <meshLambertMaterial map={groundTex} color={groundColor} />
       </mesh>

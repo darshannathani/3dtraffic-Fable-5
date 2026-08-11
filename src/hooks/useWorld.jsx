@@ -1,5 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+} from 'react'
 import { openWorld } from '../sim/tiles.js'
+import { follow } from '../sim/follow.js'
 import { createChunkIndex } from '../sim/buildings.js'
 import { createNetwork } from '../sim/network.js'
 import region from '../data/osm.json' with { type: 'json' }
@@ -11,7 +14,7 @@ import region from '../data/osm.json' with { type: 'json' }
  * run and falls back to the bundled region otherwise, and every consumer sees
  * whichever came back through the same surface.
  *
- * The context carries three things:
+ * The context carries:
  *
  *   `world`       the map itself, or null until it has opened. Consumers must
  *                 cope with null — opening is async even for the region.
@@ -20,21 +23,43 @@ import region from '../data/osm.json' with { type: 'json' }
  *   `network`     the junction the scene is built around, derived from this
  *                 world rather than from the bundled region — see
  *                 `sim/network.js`. Null if there is no junction near the
- *                 focus, which components must survive.
+ *                 anchor, which components must survive.
+ *   `shift`       the last rebase, as `{dx, dz}` in scene metres, or null.
+ *                 A NEW object each time, so an effect can depend on it.
  *   `chunkIndex`  the building index for one chunk, BUILT ONCE and shared.
  *                 Buildings, Nature and StreetFurniture all need it, and the
  *                 corridor cull inside it is O(buildings x nearby segments) —
  *                 three components each building their own would triple the
  *                 most expensive thing that happens when a tile loads.
+ *   `drive`       tell the world where the camera is looking. Everything
+ *                 above moves in response; see below.
+ *
+ * This lives OUTSIDE the `<Canvas>` so that App can build the sim from the
+ * same network the scenery is drawn from. react-three-fiber v8 bridges React
+ * context across its reconciler, so components inside the Canvas still see it.
  */
 const WorldContext = createContext({
-  world: null, generation: 0, network: null, chunkIndex: () => null,
+  world: null, generation: 0, network: null, shift: null,
+  chunkIndex: () => null, drive: () => {},
 })
 
 export const useWorld = () => useContext(WorldContext)
 
 export function WorldProvider({ radius = 900, children }) {
-  const [state, setState] = useState({ world: null, generation: 0 })
+  const [state, setState] = useState({
+    world: null, generation: 0, originKey: '0,0', shift: null,
+  })
+
+  /**
+   * The city-frame point the scene is built around.
+   *
+   * The network follows THIS, not the camera: panning across town must not
+   * silently re-centre the twin on whatever junction you happen to fly over,
+   * and a rebase must not either — it is a change of frame, not of subject.
+   * Moving the anchor is what "go and look at a different junction" would
+   * mean, and nothing does that yet.
+   */
+  const anchor = useRef([0, 0])
 
   useEffect(() => {
     let live = true
@@ -43,7 +68,13 @@ export function WorldProvider({ radius = 900, children }) {
         if (!live) return
         await world.ensure(0, 0, radius)
         if (!live) return
-        setState({ world, generation: world.version })
+        anchor.current = world.toCity(0, 0)
+        setState({
+          world,
+          generation: world.version,
+          originKey: world.origin.join(),
+          shift: null,
+        })
       })
       .catch(err => console.error('[world] could not open a map:', err))
     return () => { live = false }
@@ -70,26 +101,66 @@ export function WorldProvider({ radius = 900, children }) {
    * tells us nothing extra, since the arms only reach `WORK_R`. On the bundled
    * region the two are vertex-for-vertex identical.
    *
-   * Deliberately keyed on the world alone and not on `generation` — a tile
-   * arriving at the edge of the city must not move the junction the whole
-   * scene is built around, and rebuilding this would rebuild every chunk that
-   * depends on it. Moving the origin is what has to invalidate it, and that
-   * belongs with the rebase work in App.jsx.
+   * Rebuilt when the ORIGIN moves, not when tiles come and go. A tile arriving
+   * at the edge of the city must not move the junction the whole scene is
+   * built around; a rebase must, because every coordinate it reports has
+   * changed frame. It comes back around the same anchor either way, so what
+   * changes is the numbers, not the place.
    */
   const network = useMemo(() => {
     if (!state.world) return null
-    // the world reports everything in the scene frame already, so the focus
-    // the scene is centred on is simply (0, 0)
-    return createNetwork({ graph: state.world.nearGraph(0, 0) }, { focus: [0, 0] })
+    const [fx, fz] = state.world.toScene(...anchor.current)
+    return createNetwork({ graph: state.world.nearGraph(fx, fz) }, { focus: [fx, fz] })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.world])
+  }, [state.world, state.originKey])
+
+  /**
+   * Follow the camera: load what is near it, and move the origin if it has
+   * strayed too far.
+   *
+   * The policy itself is `sim/follow.js`; this is the React wrapper around it.
+   * Serialised through `busy` because `ensure()` is async and the camera is
+   * not: a second call while tiles are in flight would race the first, and
+   * both would resolve against a resident set the other had changed.
+   *
+   * Returns the rebase shift when one happened, so the caller can move the
+   * camera by the same amount — the origin moved under it, and without that
+   * the view would jump by a kilometre.
+   */
+  // `drive` must not be rebuilt when the world changes, or the driver's
+  // useFrame closure would churn; read the current world through a ref
+  const worldRef = useRef(null)
+  worldRef.current = state.world
+
+  const busy = useRef(false)
+  const drive = useCallback(async (x, z) => {
+    const world = worldRef.current
+    if (!world || busy.current) return null
+    busy.current = true
+    try {
+      const { shift, added, removed } = await follow(world, x, z, radius)
+      if (shift || added.length || removed.length) {
+        setState(s => ({
+          ...s,
+          generation: world.version,
+          originKey: world.origin.join(),
+          shift: shift ? { ...shift } : s.shift,
+        }))
+      }
+      return shift
+    } finally {
+      busy.current = false
+    }
+  }, [radius])
 
   const value = useMemo(() => {
-    const { world, generation } = state
+    const { world, generation, shift } = state
     return {
       world,
       generation,
       network,
+      shift,
+      drive,
       chunkIndex(key) {
         if (!world) return null
         const [ox, oz] = world.origin
@@ -104,7 +175,7 @@ export function WorldProvider({ radius = 900, children }) {
         return index
       },
     }
-  }, [state, network])
+  }, [state, network, drive])
 
   return <WorldContext.Provider value={value}>{children}</WorldContext.Provider>
 }

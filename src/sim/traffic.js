@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { TRAFFIC } from '../config.js'
-import { armCount } from './network.js'
 
 /** Ahmedabad vehicle mix. Index = instanced mesh index. */
 export const VEHICLE_TYPES = [
@@ -13,14 +12,21 @@ export const VEHICLE_TYPES = [
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 export class TrafficSim {
-  constructor(routes, junction) {
+  /**
+   * @param routes  from `buildRoutes(net)`
+   * @param net     the network those routes were built on. It used to be the
+   *                module-level one, which pinned the sim to the bundled
+   *                region however much city the renderer had streamed in.
+   */
+  constructor(routes, net) {
     this.routes = routes
-    this.junction = junction
+    this.network = net
     this.time = 0
     this.congestion = 0.7 // 0 = jammed … 1 = free flow (from TomTom)
     // Everything per-arm is sized from the junction the graph found, not the
     // four arms this file used to assume. `armCount` is 3, 4, 5 or 6 depending
     // on the junction, and arm indices are the graph's own ordering.
+    const armCount = net?.armCount ?? 0
     this.armCount = armCount
     const perArm = fill => Array.from({ length: armCount }, () => fill)
     // per-arm live congestion, from TomTom or the simulated fallback
@@ -293,6 +299,25 @@ export class TrafficSim {
     }
     for (const mm of meshes) {
       if (mm) mm.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  /**
+   * Move every route by a scene-frame shift, for when the world rebases.
+   *
+   * Rebasing is a change of FRAME, not of place: the same tarmac, re-expressed
+   * about a new origin. Rebuilding the routes would be the obvious response
+   * and the wrong one — it throws away every vehicle's position and restarts
+   * the traffic. Translating keeps each vehicle's `s` (its distance along its
+   * route) exactly as valid as it was, so nothing on screen moves at all.
+   */
+  translate(dx, dz) {
+    if (!dx && !dz) return
+    for (const r of this.routes) {
+      for (let k = 0; k <= r.n; k++) {
+        r.xyz[k * 3] += dx
+        r.xyz[k * 3 + 2] += dz
+      }
     }
   }
 }

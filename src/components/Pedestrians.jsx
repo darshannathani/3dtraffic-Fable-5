@@ -1,8 +1,9 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { armCurve, armLength, curvePoint, armIndexByBearing } from '../sim/routes.js'
+import { curvePoint } from '../sim/routes.js'
+import { useWorld } from '../hooks/useWorld.jsx'
 
 function mulberry32(seed) {
   return function () {
@@ -22,8 +23,10 @@ const SHIRTS = ['#d94f4f', '#e8e2d6', '#3a6ea5', '#e0a63c', '#6a8f4f', '#b0463f'
  */
 export default function Pedestrians() {
   const meshRef = useRef()
+  const { network } = useWorld()
 
   const { geo, mat, peds } = useMemo(() => {
+    if (!network) return { geo: null, mat: null, peds: [] }
     // little blocky person, forward = +Z
     const body = new THREE.BoxGeometry(0.34, 0.95, 0.28); body.translate(0, 0.55, 0)
     const head = new THREE.BoxGeometry(0.24, 0.26, 0.24); head.translate(0, 1.16, 0)
@@ -33,12 +36,10 @@ export default function Pedestrians() {
     // walk lines follow the real kerbs; offsets match the pavements drawn in
     // Roads.jsx, and the crossing sits on the zebra it paints at t = 26.
     // arms resolved by bearing, not by fixed index (see sim/network.js)
-    const E = armIndexByBearing(90)
-    const W = armIndexByBearing(270)
-    const eArm = armCurve(E)
-    const wArm = armCurve(W)
-    const eLen = armLength(E)
-    const wLen = armLength(W)
+    const eArm = network.armCurve(network.armIndexByBearing(90))
+    const wArm = network.armCurve(network.armIndexByBearing(270))
+    const eLen = eArm ? eArm.getLength() : 0
+    const wLen = wArm ? wArm.getLength() : 0
     const pE = (t, off) => { const p = curvePoint(eArm, t, off); return [p.x, p.z] }
     const pW = (t, off) => { const p = curvePoint(wArm, t, off); return [p.x, p.z] }
 
@@ -72,9 +73,13 @@ export default function Pedestrians() {
       }
     })
     return { geo, mat, peds }
-  }, [])
+  }, [network])
+
+  // rebuilt when the junction changes, so the old pair has to be freed
+  useEffect(() => () => { geo?.dispose(); mat?.dispose() }, [geo, mat])
 
   const mesh = useMemo(() => {
+    if (!geo || !peds.length) return null
     const m = new THREE.InstancedMesh(geo, mat, peds.length)
     // pedestrians don't cast shadows: 51 extra casters in every frame's shadow
     // pass for specks that are barely visible from the camera height
@@ -93,6 +98,7 @@ export default function Pedestrians() {
   const t = useRef(0)
 
   useFrame((_, dt) => {
+    if (!mesh) return
     t.current += dt
     const { m, p, q, e, s } = scratch.current
     for (let i = 0; i < peds.length; i++) {
@@ -113,5 +119,5 @@ export default function Pedestrians() {
     mesh.instanceMatrix.needsUpdate = true
   })
 
-  return <primitive ref={meshRef} object={mesh} />
+  return mesh ? <primitive key={mesh.uuid} ref={meshRef} object={mesh} /> : null
 }

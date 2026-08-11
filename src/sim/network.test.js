@@ -22,7 +22,6 @@ import { buildRoutes } from './routes.js'
 import { TrafficSim } from './traffic.js'
 import { regionWorld } from './tiles.js'
 import { buildGraph } from './graph.js'
-import { JUNCTION } from '../config.js'
 import osm from '../data/osm.json' with { type: 'json' }
 
 // ── the junction ──────────────────────────────────────────────────────
@@ -145,7 +144,7 @@ test('the deck profile matches whether this junction has a bridge', () => {
 // ── routes ────────────────────────────────────────────────────────────
 
 test('routes are built, and every one has usable geometry', () => {
-  const routes = buildRoutes(JUNCTION)
+  const routes = buildRoutes(defaultNetwork)
   assert.ok(routes.length >= 8, `only ${routes.length} routes`)
   for (const r of routes) {
     assert.ok(r.len > 30, `a ${r.len.toFixed(0)} m route is too short to drive`)
@@ -156,7 +155,7 @@ test('routes are built, and every one has usable geometry', () => {
 })
 
 test('every route enters on an arm the junction actually has', () => {
-  for (const r of buildRoutes(JUNCTION)) {
+  for (const r of buildRoutes(defaultNetwork)) {
     assert.ok(
       r.entryArm >= 0 && r.entryArm < armCount,
       `route entryArm ${r.entryArm} is outside 0..${armCount - 1}`,
@@ -165,13 +164,13 @@ test('every route enters on an arm the junction actually has', () => {
 })
 
 test('routes are spread across the arms, not piled onto one', () => {
-  const routes = buildRoutes(JUNCTION)
+  const routes = buildRoutes(defaultNetwork)
   const used = new Set(routes.map(r => r.entryArm))
   assert.equal(used.size, armCount, `only ${used.size} of ${armCount} arms carry traffic`)
 })
 
 test('elevated routes exist exactly when there is a bridge', () => {
-  const elevated = buildRoutes(JUNCTION).filter(r => !r.atGrade)
+  const elevated = buildRoutes(defaultNetwork).filter(r => !r.atGrade)
   if (hasBridge) {
     assert.ok(elevated.length >= 2, 'a flyover with no through lanes')
     // the deck routes must actually be up in the air
@@ -185,7 +184,7 @@ test('elevated routes exist exactly when there is a bridge', () => {
 })
 
 test('at-grade routes stay on the ground', () => {
-  for (const r of buildRoutes(JUNCTION).filter(r => r.atGrade)) {
+  for (const r of buildRoutes(defaultNetwork).filter(r => r.atGrade)) {
     for (let k = 0; k <= r.n; k++) {
       assert.ok(Math.abs(r.xyz[k * 3 + 1]) < 0.5, 'an at-grade route left the ground')
     }
@@ -195,7 +194,7 @@ test('at-grade routes stay on the ground', () => {
 test('route samples really are ~1 m apart, which the sim depends on', () => {
   // traffic.js keeps position in metres and uses floor(s) as an index, so a
   // drift here would silently change every vehicle's speed
-  for (const r of buildRoutes(JUNCTION)) {
+  for (const r of buildRoutes(defaultNetwork)) {
     for (let k = 1; k <= r.n; k++) {
       const d = Math.hypot(
         r.xyz[k * 3] - r.xyz[(k - 1) * 3],
@@ -209,7 +208,7 @@ test('route samples really are ~1 m apart, which the sim depends on', () => {
 // ── the sim on top of them ────────────────────────────────────────────
 
 test('the sim sizes its per-arm state from the junction, not from four', () => {
-  const sim = new TrafficSim(buildRoutes(JUNCTION), JUNCTION)
+  const sim = new TrafficSim(buildRoutes(defaultNetwork), defaultNetwork)
   assert.equal(sim.armCount, armCount)
   assert.equal(sim.armCongestion.length, armCount)
   assert.equal(sim.armFlow.length, armCount)
@@ -217,13 +216,13 @@ test('the sim sizes its per-arm state from the junction, not from four', () => {
 })
 
 test('setArmCongestion accepts one value per real arm', () => {
-  const sim = new TrafficSim(buildRoutes(JUNCTION), JUNCTION)
+  const sim = new TrafficSim(buildRoutes(defaultNetwork), defaultNetwork)
   sim.setArmCongestion(arms.map(() => 0.25))
   assert.ok(sim.armCongestion.every(v => v === 0.25))
 })
 
 test('the sim runs without producing a vehicle off its route', () => {
-  const sim = new TrafficSim(buildRoutes(JUNCTION), JUNCTION)
+  const sim = new TrafficSim(buildRoutes(defaultNetwork), defaultNetwork)
   sim.setDensity(0.42)
   for (let i = 0; i < 1800; i++) sim.step(1 / 60)
 
@@ -237,7 +236,7 @@ test('the sim runs without producing a vehicle off its route', () => {
 })
 
 test('buses only ever run on routes that allow them', () => {
-  const sim = new TrafficSim(buildRoutes(JUNCTION), JUNCTION)
+  const sim = new TrafficSim(buildRoutes(defaultNetwork), defaultNetwork)
   for (const v of sim.vehicles) {
     const types = sim.routes[v.route].types
     if (types) assert.ok(types.includes(v.type), `type ${v.type} on a route restricted to ${types}`)
@@ -424,5 +423,61 @@ test('the arms are the same however the ways were cut', () => {
   cut.arms.forEach((a, i) => {
     assert.ok(Math.abs(a.length - arms[i].length) < 1, `arm ${i} changed length`)
     assert.ok(Math.abs(a.bearing - arms[i].bearing) < 1, `arm ${i} changed bearing`)
+  })
+})
+
+// ── the routes follow the network they are given ──────────────────────
+//
+// `buildRoutes()` used to read the module-level junction, so the SIM was
+// pinned to the bundled region however much city the renderer had streamed in.
+// The two would have drifted apart the moment the scene origin moved: vehicles
+// driving down a road that is no longer drawn there.
+
+test('routes are built around the network passed in, not the bundled one', () => {
+  const away = createNetwork(shifted(2000, -1500), { focus: [2000, -1500] })
+  const here = buildRoutes(defaultNetwork)
+  const there = buildRoutes(away)
+
+  assert.equal(there.length, here.length, 'a translated junction produced different routes')
+  for (let i = 0; i < here.length; i++) {
+    assert.ok(Math.abs(there[i].len - here[i].len) < 1, `route ${i} changed length`)
+    // and it really is 2.5 km away
+    assert.ok(Math.abs(there[i].xyz[0] - here[i].xyz[0] - 2000) < 1, `route ${i} did not move`)
+    assert.ok(Math.abs(there[i].xyz[2] - here[i].xyz[2] + 1500) < 1, `route ${i} did not move`)
+  }
+})
+
+test('a sim sizes itself from the network it was given', () => {
+  const away = createNetwork(shifted(2000, -1500), { focus: [2000, -1500] })
+  const sim = new TrafficSim(buildRoutes(away), away)
+  assert.equal(sim.armCount, away.armCount)
+  assert.equal(sim.armFlow.length, away.armCount)
+})
+
+test('no network means no routes, rather than a crash', () => {
+  assert.deepEqual(buildRoutes(null), [])
+})
+
+test('translating a sim moves every route and no vehicle along it', () => {
+  // what a rebase does: the same tarmac, re-expressed about a new origin.
+  // Rebuilding would restart the traffic; translating must not disturb it.
+  const sim = new TrafficSim(buildRoutes(defaultNetwork), defaultNetwork)
+  sim.setDensity(0.42)
+  for (let i = 0; i < 600; i++) sim.step(1 / 60)
+
+  const before = sim.vehicles.map(v => ({ id: v.id, s: v.s, route: v.route }))
+  const head = sim.routes.map(r => [r.xyz[0], r.xyz[2]])
+
+  sim.translate(-1000, 250)
+
+  sim.routes.forEach((r, i) => {
+    assert.ok(Math.abs(r.xyz[0] - (head[i][0] - 1000)) < 1e-3, `route ${i} did not move`)
+    assert.ok(Math.abs(r.xyz[2] - (head[i][1] + 250)) < 1e-3, `route ${i} did not move`)
+  })
+  // every vehicle is exactly where it was ALONG its route, which is what makes
+  // a rebase invisible rather than a reset
+  sim.vehicles.forEach((v, i) => {
+    assert.equal(v.s, before[i].s)
+    assert.equal(v.route, before[i].route)
   })
 })

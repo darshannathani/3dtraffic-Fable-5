@@ -1,14 +1,13 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 
-import { JUNCTION } from './config.js'
 import { buildRoutes } from './sim/routes.js'
 import { TrafficSim } from './sim/traffic.js'
 import { useTomTomFlow } from './hooks/useTomTomFlow.js'
 import { useEnvironment } from './hooks/useEnvironment.js'
-import { WorldProvider } from './hooks/useWorld.jsx'
+import { WorldProvider, useWorld } from './hooks/useWorld.jsx'
 
 import Lighting from './components/Lighting.jsx'
 import SkyClouds from './components/SkyClouds.jsx'
@@ -21,15 +20,17 @@ import TrafficSystem from './components/TrafficSystem.jsx'
 import CongestionOverlay from './components/CongestionOverlay.jsx'
 import Effects from './components/Effects.jsx'
 import CameraRig from './components/CameraRig.jsx'
+import WorldDriver from './components/WorldDriver.jsx'
 import HUD from './components/HUD.jsx'
 import Keybindings from './components/Keybindings.jsx'
 
+const NO_STATS = { queues: [], stopped: 0, moving: 0, armFlow: [] }
+
 /** Sample the (non-React) sim's live stats into React ~5×/s for the HUD. */
 function useSimStats(sim) {
-  const [stats, setStats] = useState({
-    queues: [0, 0, 0, 0], stopped: 0, moving: 0, armFlow: [1, 1, 1, 1],
-  })
+  const [stats, setStats] = useState(NO_STATS)
   useEffect(() => {
+    if (!sim) return setStats(NO_STATS)
     const id = setInterval(() => {
       setStats({
         queues: sim.stats.queues.slice(),
@@ -43,9 +44,47 @@ function useSimStats(sim) {
   return stats
 }
 
+/**
+ * The traffic sim, built from the world's junction rather than the bundled
+ * region's.
+ *
+ * Built ONCE, when the world first opens, and then translated rather than
+ * rebuilt: the network is re-derived whenever the origin moves, but a rebase
+ * only changes the frame the same junction is expressed in, and rebuilding
+ * would restart every vehicle for a change nobody can see.
+ */
+function useTrafficSim() {
+  const { network, shift } = useWorld()
+  const [sim, setSim] = useState(null)
+  const built = useRef(false)
+
+  useEffect(() => {
+    if (!network || built.current) return
+    built.current = true
+    setSim(new TrafficSim(buildRoutes(network), network))
+  }, [network])
+
+  useEffect(() => {
+    if (sim && shift) sim.translate(shift.dx, shift.dz)
+  }, [shift, sim])
+
+  return sim
+}
+
 export default function App() {
-  const sim = useMemo(() => new TrafficSim(buildRoutes(JUNCTION), JUNCTION), [])
-  const flow = useTomTomFlow()
+  // outside the Canvas so the sim and the HUD read the same world the scenery
+  // is drawn from; r3f bridges the context back in
+  return (
+    <WorldProvider>
+      <Scene />
+    </WorldProvider>
+  )
+}
+
+function Scene() {
+  const { network } = useWorld()
+  const sim = useTrafficSim()
+  const flow = useTomTomFlow(network?.arms)
   const [wx, setWx] = useState('live')
   const env = useEnvironment(wx === 'live' ? null : wx)
   const stats = useSimStats(sim)
@@ -62,10 +101,11 @@ export default function App() {
 
   // live data drives the sim (overall + per-arm); fixed light vehicle density
   useEffect(() => {
+    if (!sim) return
     sim.congestion = flow.factor
     sim.setArmCongestion(flow.arms)
   }, [flow.factor, flow.arms, sim])
-  useEffect(() => { sim.setDensity(0.42) }, [sim])
+  useEffect(() => { sim?.setDensity(0.42) }, [sim])
 
   // press "F" to toggle fullscreen
   useEffect(() => {
@@ -103,22 +143,18 @@ export default function App() {
           }
         />
         <Suspense fallback={null}>
-          {/* The provider lives INSIDE the Canvas: react-three-fiber renders
-              with its own reconciler, and a context created outside the Canvas
-              does not reach components inside it. */}
-          <WorldProvider>
-            <Lighting env={env} />
-            <SkyClouds env={env} />
-            <Nature env={env} />
-            <Roads env={env} />
-            <Buildings env={env} />
-            <StreetFurniture sim={sim} env={env} />
-            <Pedestrians />
-            <CongestionOverlay sim={sim} visible={overlay} />
-            <TrafficSystem sim={sim} env={env} heat={heat} />
-            {fx && <Effects env={env} cinematic={cinematic} />}
-            <CameraRig cinematic={cinematic} />
-          </WorldProvider>
+          <WorldDriver />
+          <Lighting env={env} />
+          <SkyClouds env={env} />
+          <Nature env={env} />
+          <Roads env={env} />
+          <Buildings env={env} />
+          <StreetFurniture env={env} />
+          <Pedestrians />
+          {sim && <CongestionOverlay sim={sim} visible={overlay} />}
+          {sim && <TrafficSystem sim={sim} env={env} heat={heat} />}
+          {fx && <Effects env={env} cinematic={cinematic} />}
+          <CameraRig cinematic={cinematic} />
         </Suspense>
       </Canvas>
 

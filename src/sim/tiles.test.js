@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
 import { TileWorld, tilesInRange, regionWorld, openWorld, NEAR_RADIUS } from './tiles.js'
+import { follow, REBASE_R } from './follow.js'
 import { writeSimplePbf } from '../../scripts/lib/make-test-pbf.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -537,4 +538,83 @@ test('the region fallback is a single chunk holding everything', async () => {
   assert.equal(only.roads.length, world.features.roads.length)
   assert.equal(only.buildings.length, world.features.buildings.length)
   assert.equal(world.chunkFeatures('nope'), null)
+})
+
+// ── following the camera ──────────────────────────────────────────────
+//
+// What App.jsx does once a frame, minus React. The policy lives in
+// sim/follow.js precisely so it can be driven here against a real tile world
+// instead of being inferred from a screenshot.
+
+test('following the camera loads what is ahead and drops what is behind', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 600)
+  const start = new Set(world.residentTiles)
+
+  // walk east along the trunk road, the way a pan would
+  for (let x = 200; x <= 1400; x += 200) await follow(world, x, 0, 600)
+
+  const now = new Set(world.residentTiles)
+  assert.notDeepEqual([...now].sort(), [...start].sort(), 'the resident set never moved')
+  assert.ok([...now].some(k => !start.has(k)), 'nothing new was loaded')
+})
+
+test('the origin follows the camera once it has strayed far enough', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 600)
+  assert.deepEqual(world.origin, [0, 0])
+
+  // inside the threshold: the origin must NOT move, or every small pan would
+  // rebase and every layer in the scene would be repositioned for nothing
+  const near = await follow(world, REBASE_R - 50, 0, 600)
+  assert.equal(near.shift, null, 'rebased while still close to the origin')
+  assert.deepEqual(world.origin, [0, 0])
+
+  const far = await follow(world, REBASE_R + 300, 0, 600)
+  assert.ok(far.shift, 'never rebased however far the camera went')
+  assert.equal(far.shift.dx, -(REBASE_R + 300))
+  assert.deepEqual(world.origin, [REBASE_R + 300, 0])
+})
+
+test('a rebase leaves the camera near the origin, which is the whole point', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 600)
+
+  // pan a long way in small steps, applying each shift to the camera exactly
+  // as WorldDriver does
+  let x = 0
+  let z = 0
+  for (let i = 0; i < 30; i++) {
+    x += 150
+    z += 60
+    const { shift } = await follow(world, x, z, 600)
+    if (shift) { x += shift.dx; z += shift.dz }
+    assert.ok(Math.hypot(x, z) <= REBASE_R + 1e-9,
+      `the camera reached ${Math.hypot(x, z).toFixed(0)} m from the origin`)
+  }
+  // and it really did travel: the origin is now kilometres into the city
+  assert.ok(Math.hypot(...world.origin) > 2000, 'the world never moved with it')
+})
+
+test('rebasing while following still loads the tiles around the camera', async () => {
+  const world = await openTiles()
+  await world.ensure(0, 0, 600)
+
+  // one step far enough to rebase; the tiles that come in must be the ones
+  // around the camera, not around where the origin used to be
+  await follow(world, 2000, 0, 600)
+  const [cx, cz] = world.toCity(0, 0)
+  assert.ok(Math.hypot(cx - 2000, cz) < 1e-9, 'the origin did not land on the camera')
+  for (const key of world.residentTiles) {
+    const [tx, tz] = key.split(',').map(Number)
+    const near = Math.hypot(
+      Math.max(tx * world.size, Math.min(cx, (tx + 1) * world.size)) - cx,
+      Math.max(tz * world.size, Math.min(cz, (tz + 1) * world.size)) - cz,
+    )
+    assert.ok(near <= 600 * 1.4 + 1e-6, `tile ${key} is ${near.toFixed(0)} m from the camera`)
+  }
+})
+
+test('following a world that has not opened is a no-op, not a crash', async () => {
+  assert.deepEqual(await follow(null, 0, 0, 600), { shift: null, added: [], removed: [] })
 })

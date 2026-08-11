@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { JUNCTION } from '../config.js'
-import { arms } from '../sim/network.js'
+import { useWorld } from '../hooks/useWorld.jsx'
 
 // same green→amber→red ramp as the 3D heatmap, for the arm bars
 function flowColor(f) {
@@ -20,6 +20,11 @@ export default function HUD({
   flow, env, stats, cinematic, setCinematic, fx, setFx,
   heat, setHeat, overlay, setOverlay, wx, setWx,
 }) {
+  // the arms of whichever junction the world settled on, not the bundled
+  // region's — empty until the map has opened
+  const { network } = useWorld()
+  const arms = network?.arms ?? []
+
   const pct = Math.round((1 - flow.factor) * 100)
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
   const envLabel = [

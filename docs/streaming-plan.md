@@ -1,9 +1,10 @@
 # Streaming the city — what's done, what's left
 
-Working notes for picking this up cold. Steps 0–3, the network factory and all
-four scene components are on `claude/streaming-work-continuation-dbhx4z` (which
-continues `claude/project-ahmedabad-expansion-5zr4jp`). **App.jsx is what is
-left** — nothing drives the world yet.
+Working notes for picking this up cold. All four steps are on
+`claude/streaming-work-continuation-dbhx4z` (which continues
+`claude/project-ahmedabad-expansion-5zr4jp`): the city streams, the scene
+follows the camera, and nothing in the render path reads the bundled region any
+more. What is left is at the bottom, under "Still outstanding".
 
 ## What already exists
 
@@ -19,6 +20,8 @@ left** — nothing drives the world yet.
 | `src/render/scatter.js` | `chunkRandom(key)`, `scatterInBounds(bounds, …)`, `inBounds()` |
 | `src/render/planting.js` | `networkGreenery(net)`, `networkLamps(net)` — pure placement, tested |
 | `src/render/roadworks.js` | `roadPlan(net)`, `walk()`, `itemsIn()`, `ribbonRuns()` — pure placement, tested |
+| `src/sim/follow.js` | `follow(world, x, z, r)` — the ensure/rebase policy, tested |
+| `src/sim/routes.js` | `buildRoutes(net)` — driveable lanes for whichever junction |
 | `src/hooks/useWorld.jsx` | `<WorldProvider>` / `useWorld()` → `{world, generation, network, chunkIndex}` |
 
 Real numbers from the Ahmedabad bake, which sized the constants above:
@@ -87,22 +90,41 @@ becomes: build **per chunk** through `useChunkLayers`, keyed by chunk.
      through, no overlap to z-fight. `roadworks.test.js` checks that the cut
      covers the original exactly once at several tile sizes.
 
-4. **`App.jsx`** — the only step left. `<WorldProvider>` is in place inside the
-   Canvas and opens the world once, but nothing drives it: it still `ensure()`s
-   a fixed 900 m around the origin at startup. Left to do is calling `ensure()`
-   on camera move, `rebase()` when the camera strays far, and rebuilding the
-   sim from `nearGraph()`.
+4. ~~**`App.jsx`**~~ — **done**. The world now follows the camera.
 
-   Four things are waiting on it and will look wrong until it lands:
-   `useWorld().network` is memoised on the world alone, so a rebase must
-   invalidate it; Nature's ground is still one 560 m disc about the origin,
-   with `SCATTER_R` (340 m) tied to it; `Roads` clips its minor grid to
-   `network.workR` about the origin for the same reason; and `sim/routes.js`
-   still reads the module-level arms at load, so the SIM is built around the
-   bundled region while the SCENERY is built around the world's network. They
-   agree today because both resolve to the same junction, and would not once
-   the focus moves — converting `buildRoutes()` to take a network is the
-   companion piece to this step.
+   `<WorldProvider>` moved OUTSIDE the `<Canvas>` so App can build the sim from
+   the same network the scenery is drawn from; react-three-fiber v8 bridges
+   context across its reconciler, so components inside the Canvas still see it.
+   `<WorldDriver>` sits inside the Canvas and is the only thing that pushes:
+   once a frame it reads the OrbitControls TARGET — the look-at point, which is
+   what panning moves — and hands it to `follow()`.
+
+   `sim/follow.js` holds the policy, out of React so it can be tested against a
+   real tile world rather than inferred from a screenshot: load what is near
+   the camera, and move the origin when it has strayed past `REBASE_R`. The
+   rebase happens BEFORE the load and the focus is carried into the new frame,
+   or the tiles that come in are the ones around where the origin used to be.
+
+   Three things follow from a rebase, and each is deliberate:
+
+   - **The camera moves with it.** `WorldDriver` applies the shift to the
+     camera and the controls target. The ground moved under them; without this
+     the view jumps by a kilometre, which is the opposite of what a rebase is
+     for.
+   - **The network is rebuilt, anchored to the same city point.** A rebase is a
+     change of FRAME, not of subject: it must not silently re-centre the twin
+     on whatever junction you happened to fly over. `anchor` in the provider is
+     that city point, and moving it is what "go and look at a different
+     junction" would mean.
+   - **The sim is translated, not rebuilt.** `TrafficSim.translate()` shifts
+     every route by the same delta, which leaves each vehicle's `s` exactly as
+     valid as it was. Rebuilding would restart the traffic for a change nobody
+     can see.
+
+   Everything the sim used to read at module load now comes from the network it
+   is given: `buildRoutes(net)`, `new TrafficSim(routes, net)`,
+   `useTomTomFlow(arms)`, and the HUD's arm list. Nothing in the render path
+   imports the bundled region any more.
 
 ## Verifying
 
@@ -203,12 +225,35 @@ unknown margin. Download the `bake-tiles` artifact from the Actions run, point
 `NEAR_RADIUS` (currently 500 m, in `src/sim/tiles.js`) has to come down — and
 that changes how much of the city can be alive at once.
 
+**Panning only ever moves the frame, never the subject.** The network stays
+anchored to wherever the scene opened, so pan far enough and you are looking at
+streamed tiles around a junction whose flyover, lamps and traffic are all
+kilometres behind you. Making the anchor follow the camera — re-centring on the
+nearest major junction — is the next real feature, and it is a bigger decision
+than it looks: it changes what the sim is simulating, and the HUD's title with
+it.
+
+**A rebase repositions the layers one frame late.** `world.rebase()` and the
+camera shift happen in the frame callback; the layer groups are repositioned by
+a React effect after the next render. There is a single frame where the camera
+is in the new frame and the geometry is in the old one. Nobody has seen it —
+rebases are ~1.2 km apart — but that is where to look if a flicker is ever
+reported while panning.
+
 **The hand-traced footprints are region-only.** `customBuildings` (SATYAMEV
 ELITE and its rooftop name board) are projected about the bundled region's
 origin, so `createChunkIndex` adds them only when the world is not streaming —
 in a streamed city they would land in the Arabian Sea. Re-projecting them into
 the city frame, or better, getting them into the bake, is what the streamed
 scene needs before it can replace the region one.
+
+**The tree scatter and the ground follow different things.** The ground disc
+tracks the camera (and reaches `GROUND_R` = 1300 m, enough to cover every tile
+that can still be resident after eviction). The loose tree scatter is per chunk
+and unbounded in a streamed world, so it extends as far as the tiles do. In the
+bundled region it is still clipped to `SCATTER_R` about the origin, because
+that world is one unbounded chunk and the clip is the only thing making the
+count finite.
 
 **Every at-grade street light is culled, and has been for a while.** Of the
 89 lamps `networkLamps()` lays out, only the 23 on the flyover deck survive:
