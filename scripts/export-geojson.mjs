@@ -14,8 +14,10 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spCenterline, armCurve } from '../src/sim/network.js'
-import { buildings } from '../src/sim/buildings.js'
+import { regionIndex } from '../src/sim/buildings.js'
 import osm from '../src/data/osm.json' with { type: 'json' }
+
+const { buildings } = regionIndex()
 
 const R = Number(process.argv[2] || 220)
 

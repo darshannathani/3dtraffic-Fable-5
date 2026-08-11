@@ -353,12 +353,21 @@ export function createChunkIndex(features, { streaming = false } = {}) {
     : createBuildingIndex(features, { extra: customBuildings })
 }
 
-// ── the bundled region, for everything not yet streaming ──────────────
+// ── the bundled region, as one index ──────────────────────────────────
 
-const region = createBuildingIndex(osm, { extra: customBuildings })
-
-export const buildings = region.buildings
-export const buildingStats = region.stats
-export const onRoad = region.onRoad
-export const onBuilding = region.onBuilding
-export const pointClear = region.pointClear
+/**
+ * The index over the bundled region, built on first use.
+ *
+ * This used to be built at MODULE LOAD and exposed as `buildings`,
+ * `pointClear` and friends, which every component then reached for. Nothing in
+ * the scene does any more — they take the index for the chunk they are
+ * rendering from `useWorld().chunkIndex(key)` — so building it eagerly would
+ * be a corridor cull over ~930 footprints that the app pays for at startup and
+ * never reads. It is kept, lazily, for `scripts/export-geojson.mjs` and the
+ * tests, which genuinely do want the shipped region and nothing else.
+ */
+let region = null
+export function regionIndex() {
+  if (!region) region = createBuildingIndex(osm, { extra: customBuildings })
+  return region
+}

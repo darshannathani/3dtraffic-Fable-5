@@ -12,7 +12,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  createBuildingIndex, buildings, buildingStats, pointClear, onRoad, onBuilding,
+  createBuildingIndex, createChunkIndex, regionIndex,
 } from './buildings.js'
 
 const square = (x, z, s = 30) => ({ pts: [[x, z], [x + s, z], [x + s, z + s], [x, z + s]] })
@@ -94,11 +94,33 @@ test('an explicit height wins over the synthesised one', () => {
 })
 
 test('the bundled region still resolves through the same surface', () => {
-  assert.ok(buildings.length > 100, `only ${buildings.length} buildings in the shipped region`)
-  assert.equal(buildingStats.kept, buildings.length)
-  assert.ok(buildingStats.total >= buildingStats.kept)
+  const region = regionIndex()
+  assert.ok(region.buildings.length > 100,
+    `only ${region.buildings.length} buildings in the shipped region`)
+  assert.equal(region.stats.kept, region.buildings.length)
+  assert.ok(region.stats.total >= region.stats.kept)
   // the junction itself is tarmac, so nothing may be planted on it
-  assert.equal(onRoad(0, 0), true)
-  assert.equal(pointClear(0, 0), false)
-  assert.equal(typeof onBuilding(0, 0), 'boolean')
+  assert.equal(region.onRoad(0, 0), true)
+  assert.equal(region.pointClear(0, 0), false)
+  assert.equal(typeof region.onBuilding(0, 0), 'boolean')
+})
+
+test('the region index is built once, and not until it is asked for', () => {
+  assert.equal(regionIndex(), regionIndex())
+})
+
+test('a streamed chunk keeps what a tile bounds, and skips the traced extras', () => {
+  const far = { buildings: [square(900, 900)] }
+  const streamed = createChunkIndex(far, { streaming: true })
+  const region = createChunkIndex(far, { streaming: false })
+
+  // keepR would cut a hole in a city that tiles have already bounded
+  assert.equal(streamed.buildings.filter(b => b.distJC > 500).length, 1)
+  assert.equal(region.buildings.filter(b => b.distJC > 500).length, 0)
+
+  // and the hand-traced footprints only exist in the bundled region's
+  // projection, so a streamed tile must not be given them
+  const traced = b => b.name === 'SATYAMEV ELITE'
+  assert.ok(region.buildings.some(traced), 'the region path lost the traced footprints')
+  assert.ok(!streamed.buildings.some(traced), 'a streamed tile got a region-only footprint')
 })

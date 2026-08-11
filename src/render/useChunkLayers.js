@@ -15,15 +15,19 @@ import { useWorld } from '../hooks/useWorld.jsx'
  * when the chunk is evicted, EXCEPT what it adds with `{ shared: true }` —
  * which is what anything created once and reused across chunks (a facade
  * texture, an asphalt material) must be added with, or the first eviction
- * takes it away from every chunk still standing. `ctx` carries `{ key, world,
- * chunkIndex }`, the last being the chunk's shared building index.
+ * takes it away from every chunk still standing.
+ *
+ * `ctx` carries `{ key, world, network, bounds, chunkIndex }`: the square this
+ * chunk covers, the junction the scene is built around, and — as a function,
+ * so a component that does not need it never pays for it — the chunk's shared
+ * building index.
  *
  * Rebasing does NOT rebuild anything. Each layer remembers the origin it was
  * built at and is offset by the difference, so moving the scene origin costs a
  * position update per chunk rather than a rebuild of the city.
  */
 export function useChunkLayers(build) {
-  const { world, generation, chunkIndex } = useWorld()
+  const { world, generation, network, chunkIndex } = useWorld()
 
   // the build function usually closes over materials and props; take it by ref
   // so a new closure each render does not throw the whole set away
@@ -37,12 +41,18 @@ export function useChunkLayers(build) {
       const features = world.chunkFeatures(key)
       if (!features) return
       origins.set(key, [...world.origin])
-      buildRef.current(features, layer, { key, world, chunkIndex: () => chunkIndex(key) })
+      buildRef.current(features, layer, {
+        key,
+        world,
+        network,
+        bounds: world.chunkBounds(key),
+        chunkIndex: () => chunkIndex(key),
+      })
     })
     layers.origins = origins
     return layers
-    // chunkIndex is stable for a given world, and rebuilding the set would
-    // throw away every chunk's geometry, so key only on the world itself
+    // chunkIndex and network are stable for a given world, and rebuilding the
+    // set would throw away every chunk's geometry, so key only on the world
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world])
 

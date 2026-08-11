@@ -320,6 +320,26 @@ export class TileWorld {
   }
 
   /**
+   * The square a chunk covers, in the scene frame.
+   *
+   * Anything placed by rule rather than read from the map — scattered trees,
+   * street lights stepped along an arm — needs this to decide which chunk owns
+   * it. Without it a component has no way to split its output per chunk, and
+   * would have to build the lot into one layer that never gets evicted.
+   */
+  chunkBounds(key) {
+    if (!this.loaded.has(key)) return null
+    const [tx, tz] = key.split(',').map(Number)
+    const [ox, oz] = this.origin
+    return {
+      x0: tx * this.size - ox,
+      z0: tz * this.size - oz,
+      x1: (tx + 1) * this.size - ox,
+      z1: (tz + 1) * this.size - oz,
+    }
+  }
+
+  /**
    * The graph over only the roads within `radius` of a point.
    *
    * Vehicles are simulated in a band around the camera; everything beyond it
@@ -438,6 +458,12 @@ export function regionWorld(region) {
     get chunks() { return [REGION_CHUNK] },
     // one chunk has no neighbours, so there is no halo to add
     chunkFeatures(key) { return key === REGION_CHUNK ? this.features : null },
+    // and it covers everywhere, so everything placed by rule belongs to it
+    chunkBounds(key) {
+      return key === REGION_CHUNK
+        ? { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity }
+        : null
+    },
     get stats() {
       return {
         tiles: 0,

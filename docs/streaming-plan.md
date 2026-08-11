@@ -1,8 +1,9 @@
 # Streaming the city — what's done, what's left
 
 Working notes for picking this up cold. Steps 0–2, the network factory and the
-first converted component are on `claude/streaming-work-continuation-dbhx4z`
-(which continues `claude/project-ahmedabad-expansion-5zr4jp`).
+first three converted components are on `claude/streaming-work-continuation-dbhx4z`
+(which continues `claude/project-ahmedabad-expansion-5zr4jp`). Roads.jsx and
+App.jsx are what is left.
 
 ## What already exists
 
@@ -11,11 +12,13 @@ first converted component are on `claude/streaming-work-continuation-dbhx4z`
 | `scripts/build-osm.mjs` | `.osm.pbf` → `public/osm/` tiles + manifest, and `src/data/osm.json` |
 | `src/sim/graph.js` | `buildGraph({roads, signals})` → welded nodes, edges, n-arm junctions |
 | `src/sim/tiles.js` | `openWorld()`, `ensure()`, `rebase()`, `features`, `graph`, `nearGraph()`, `chunks`, `chunkFeatures()` |
-| `src/sim/buildings.js` | `createBuildingIndex(features, {keepR, extra})`, `createChunkIndex(features, {streaming})` |
+| `src/sim/buildings.js` | `createBuildingIndex(features, {keepR, extra})`, `createChunkIndex(features, {streaming})`, `regionIndex()` |
 | `src/sim/network.js` | `createNetwork(source, {focus, workR})` → `{junction, arms, spCenterline, deckProfile, …}` |
 | `src/render/tileLayer.js` | `createTileLayer()`, `createLayerSet(build)` — owns geometry, disposes it |
 | `src/render/useChunkLayers.js` | `useChunkLayers(build)` — one layer per resident chunk, kept in step |
-| `src/hooks/useWorld.jsx` | `<WorldProvider>` / `useWorld()` → `{world, generation, chunkIndex}` |
+| `src/render/scatter.js` | `chunkRandom(key)`, `scatterInBounds(bounds, …)`, `inBounds()` |
+| `src/render/planting.js` | `networkGreenery(net)`, `networkLamps(net)` — pure placement, tested |
+| `src/hooks/useWorld.jsx` | `<WorldProvider>` / `useWorld()` → `{world, generation, network, chunkIndex}` |
 
 Real numbers from the Ahmedabad bake, which sized the constants above:
 877 tiles, 24.6 MB, median 10 KB/tile but **max 296 KB**; a 1 km view of the
@@ -48,23 +51,45 @@ becomes: build **per chunk** through `useChunkLayers`, keyed by chunk.
    everything extruded per chunk is owned by that chunk's layer. The component
    is now ~40 lines of wiring around a `buildChunk()` that takes a layer and a
    building index.
-2. **`Nature.jsx`** (197) and **`StreetFurniture.jsx`** (142) — both scatter
-   using `pointClear()`, so they take the tile's index from
-   `useWorld().chunkIndex(key)` (already passed into the build callback as
-   `ctx.chunkIndex()`), not the global one. Note the caveat below about
-   footprints at a seam.
+2. ~~**`Nature.jsx`** and **`StreetFurniture.jsx`**~~ — **done**. These
+   scatter rather than read the map, and that splits two ways, which is the
+   distinction to carry into Roads.jsx:
+
+   - Anything stepped along a road — the Ambli avenue, the ranks flanking the
+     service roads, every street light — is a property of the ROAD and is laid
+     out ONCE for the whole network in `render/planting.js`, then filed under
+     whichever chunk each item lands in. Generating it per tile instead would
+     restart the spacing at every seam.
+   - The loose scatter through the blocks is a property of the GROUND, so each
+     chunk draws its own from `chunkRandom(key)` and nothing it contains
+     depends on which other tiles are resident.
+
+   Placement moved out of the components into `render/planting.js` precisely so
+   it could be tested without a GPU: `planting.test.js` checks that every item
+   lands in exactly one chunk at three different tile sizes, that the union
+   over chunks is the whole layout, and that a chunk rebuilt after eviction
+   comes back identical.
 3. **`Roads.jsx`** (445) — biggest, and holds the bespoke cross-sections
    (flyover deck, piers, BRTS median, zebra crossings). The minor street grid
    at the bottom of the file is already generic and per-road; convert that
-   first and the set pieces after. It is also the first component that needs a
-   per-world *network*, not just features — `createNetwork(world)` — and
+   first and the set pieces after. It still reads `network.osm.roads`, i.e.
+   the bundled region directly, so it is the last component drawing something
+   the world did not hand it. `useWorld().network` is already there for it.
    `sim/routes.js` still reads the module-level arms at load, so that is the
-   next factory conversion after this.
+   next factory conversion — and until it happens the SIM is built around the
+   bundled region while the scenery is built around the world's network. They
+   agree today because both resolve to the same junction; they would not if
+   the focus moved.
 4. **`App.jsx`** — `<WorldProvider>` is in place inside the Canvas and opens
    the world once, but nothing drives it yet: it still `ensure()`s a fixed
    900 m around the origin at startup. Left to do is calling `ensure()` on
    camera move, `rebase()` when the camera strays far, and rebuilding the sim
-   from `nearGraph()`.
+   from `nearGraph()`. Two things are waiting on this and will look wrong
+   until it lands: `useWorld().network` is memoised on the world alone, so a
+   rebase must invalidate it; and Nature's ground is still one 560 m disc
+   about the origin, with `SCATTER_R` (340 m) tied to it — trees stop at the
+   rim because past it they would stand on nothing. Both should follow the
+   camera.
 
 ## Verifying
 
@@ -79,7 +104,10 @@ node -e "…playwright-core screenshot…"   # see git log for the exact recipe
 Chromium is already on the box at
 `/opt/pw-browsers/chromium-1194/chrome-linux/chrome`; launch it through
 `playwright-core` with `--use-angle=swiftshader --enable-unsafe-swiftshader`
-and give the page ~9 s before shooting. Compare against a screenshot of the
+and give the page ~6 s before shooting. **Pin the weather** by clicking one of
+the HUD presets (Night is the useful one — it turns the lamps on) before the
+shot, or the wall clock moves the sun between two builds and nothing is
+comparable. Compare against a screenshot of the
 previous commit: `git worktree add` a second checkout at the old SHA, symlink
 `node_modules` into it, build it on another port, and shoot both.
 
@@ -139,7 +167,14 @@ in a streamed city they would land in the Arabian Sea. Re-projecting them into
 the city frame, or better, getting them into the bake, is what the streamed
 scene needs before it can replace the region one.
 
-**Two building indexes are built at startup.** `sim/buildings.js` still builds
-one over the bundled region at module load for `Nature.jsx` and
-`StreetFurniture.jsx`, and the provider builds another for the region chunk.
-That duplication disappears with step 2.
+**Every at-grade street light is culled, and has been for a while.** Of the
+89 lamps `networkLamps()` lays out, only the 23 on the flyover deck survive:
+`pointClear()` rejects all 44 flanking the service roads and all 22 along
+Ambli Rd, because the offsets they are placed at (±32 m and ±21.5 m off the
+through axis, ±13.5 m off the arm) land on tarmac once the arm is as wide as
+the graph says it is. This predates the streaming work — the conversion
+reproduces it exactly, and it was confirmed against the old module-level
+`pointClear` — but it means the at-grade streetlights have quietly not existed
+since the arms stopped being hand-authored. Fixing it means deriving the
+offsets from `armHalfWidth()` rather than from constants tuned to the old
+hand-written cross-section.

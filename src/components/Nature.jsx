@@ -1,19 +1,30 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import {
-  JC, spCenterline, armCurve, armLength, curvePoint, armIndexByBearing,
-} from '../sim/routes.js'
-import { pointClear } from '../sim/buildings.js'
+import { useWorld } from '../hooks/useWorld.jsx'
+import { useChunkLayers } from '../render/useChunkLayers.js'
+import { chunkRandom, inBounds, mulberry32, scatterInBounds } from '../render/scatter.js'
+import { BLOCK_TREES_PER_KM2, GROUND_R, SCATTER_R, networkGreenery } from '../render/planting.js'
 
-function mulberry32(seed) {
-  return function () {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+/**
+ * Dusty ground, avenue trees, Ambli median greenery — planted per chunk.
+ *
+ * Two kinds of planting, and they stream differently:
+ *
+ *   Trees stepped along a road (the Ambli Rd avenue, the ranks flanking the SP
+ *   service roads) are a property of the ROAD, not of a tile: the avenue runs
+ *   across tile boundaries and must not restart at each one. They are laid out
+ *   once from the network and then filed under whichever chunk each tree lands
+ *   in, so a chunk still owns and disposes its own.
+ *
+ *   The loose scatter through the blocks is a property of the GROUND, so each
+ *   chunk scatters its own from a seed derived from its key. Nothing about it
+ *   depends on which other tiles happen to be resident, which is what stops
+ *   trees shuffling as the city streams past.
+ *
+ * Either way each candidate is tested against ITS OWN chunk's building index,
+ * so nothing is planted on tarmac or on someone's roof.
+ */
 
 /** Patchy dusty-earth ground texture (subtle mottling, no obvious tiling). */
 function groundTexture() {
@@ -60,121 +71,113 @@ function makeSway(mat, base) {
   }
 }
 
-/** Dusty ground, avenue trees, Ambli median greenery. */
-// arm resolved by bearing, not by fixed index (see sim/network.js)
-const E = armIndexByBearing(90)
+/**
+ * Geometry and materials made once for the whole city.
+ *
+ * Sharing the materials is what keeps the wind sway coherent: the shader is
+ * compiled once, so one uniform update per frame sways every chunk rather than
+ * each chunk drifting on its own clock.
+ */
+function createSharedAssets() {
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 2.4, 5)
+  trunkGeo.translate(0, 1.2, 0)
+  const trunkMat = new THREE.MeshLambertMaterial({ color: '#5a4632' })
+
+  const canopyGeo = new THREE.IcosahedronGeometry(1.9, 0)
+  canopyGeo.translate(0, 3.6, 0)
+  const canopyMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true })
+  makeSway(canopyMat, 2.0) // sway the canopy crowns, trunks stay planted
+
+  const bushGeo = new THREE.IcosahedronGeometry(0.9, 0)
+  bushGeo.translate(0, 0.6, 0)
+  const bushMat = new THREE.MeshLambertMaterial({ color: '#42622f', flatShading: true })
+  makeSway(bushMat, 0.2)
+
+  const all = [trunkGeo, trunkMat, canopyGeo, canopyMat, bushGeo, bushMat]
+  return {
+    trunkGeo, trunkMat, canopyGeo, canopyMat, bushGeo, bushMat,
+    dispose: () => all.forEach(r => r.dispose()),
+  }
+}
+
+/** One instanced mesh over shared geometry, owned by this chunk. */
+function addInstances(layer, geo, mat, items, place) {
+  if (!items.length) return null
+  const mesh = new THREE.InstancedMesh(geo, mat, items.length)
+  const m = new THREE.Matrix4()
+  const p = new THREE.Vector3()
+  const q = new THREE.Quaternion()
+  const s = new THREE.Vector3()
+  items.forEach((item, i) => {
+    p.set(item.x, item.y ?? 0, item.z)
+    s.set(item.s, item.s, item.s)
+    m.compose(p, q, s)
+    mesh.setMatrixAt(i, m)
+    place?.(mesh, item, i)
+  })
+  // the geometry and material are the city's; only the per-instance buffers
+  // belong to this chunk, and InstancedMesh.dispose() frees exactly those
+  layer.add(mesh, { shared: true })
+  layer.own(mesh)
+  return mesh
+}
 
 export default function Nature({ env }) {
   const wet = env?.wetness ?? 0
+  const { network } = useWorld()
 
-  const trees = useMemo(() => {
-    const rnd = mulberry32(88)
-    const list = []
-    // nothing gets planted on tarmac or on someone's roof
-    const push = (x, z, sMin, sMax, margin = 2.5) => {
-      if (!pointClear(x, z, margin)) return
-      list.push({ x, z, s: sMin + rnd() * (sMax - sMin), tone: rnd() })
-    }
+  const shared = useMemo(() => createSharedAssets(), [])
+  useEffect(() => () => shared.dispose(), [shared])
 
-    // avenue trees along the Ambli Rd pavements
-    const eArm = armCurve(E)
-    const eLen = armLength(E)
-    if (eArm) {
-      for (let t = 40; t < eLen - 10; t += 19) {
-        for (const off of [-16.5, 16.5]) {
-          const p = curvePoint(eArm, t, off)
-          push(p.x, p.z, 0.9, 1.6)
-        }
-      }
-    }
-    // trees flanking the SP Ring Rd service roads, clear of the carriageways
-    const sp = spCenterline()
-    const spLen = sp.getLength()
-    for (let d = 14; d < spLen - 10; d += 26) {
-      for (const off of [-34, 23]) {
-        const p = curvePoint(sp, d, off)
-        push(p.x + (rnd() - 0.5) * 3, p.z + (rnd() - 0.5) * 3, 0.8, 1.5)
-      }
-    }
-    // loose scatter in the blocks
-    for (let k = 0; k < 220; k++) {
-      const a = rnd() * Math.PI * 2
-      const r = 60 + rnd() * 260
-      push(Math.cos(a) * r, Math.sin(a) * r, 0.7, 1.8, 3)
-    }
-    return list
-  }, [])
+  const greenery = useMemo(() => networkGreenery(network), [network])
 
-  const [trunks, canopies, bushes] = useMemo(() => {
-    const m = new THREE.Matrix4()
-    const p = new THREE.Vector3()
-    const q = new THREE.Quaternion()
-    const s = new THREE.Vector3()
+  const root = useChunkLayers(useCallback((features, layer, { key, bounds, chunkIndex }) => {
+    const index = chunkIndex()
+    if (!index) return
+
+    // the trees this chunk scatters for itself, seeded from its own key
+    const rnd = chunkRandom(key, 1)
+    const loose = scatterInBounds(bounds, { perKm2: BLOCK_TREES_PER_KM2, maxR: SCATTER_R, rnd })
+      .map(([x, z]) => ({ x, z, margin: 3, s: 0.7 + rnd() * 1.1, tone: rnd() }))
+
+    const trees = [
+      ...greenery.trees.filter(t => inBounds(bounds, t.x, t.z)),
+      ...loose,
+    ].filter(t => index.pointClear(t.x, t.z, t.margin))
+
     const c = new THREE.Color()
-
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 2.4, 5)
-    trunkGeo.translate(0, 1.2, 0)
-    const trunkMat = new THREE.MeshLambertMaterial({ color: '#5a4632' })
-    const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length)
-
-    const canGeo = new THREE.IcosahedronGeometry(1.9, 0)
-    canGeo.translate(0, 3.6, 0)
-    const canMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true })
-    makeSway(canMat, 2.0) // sway the canopy crowns, trunks stay planted
-    const canMesh = new THREE.InstancedMesh(canGeo, canMat, trees.length)
-
-    trees.forEach((t, i) => {
-      p.set(t.x, 0, t.z)
-      s.set(t.s, t.s, t.s)
-      m.compose(p, q, s)
-      trunkMesh.setMatrixAt(i, m)
-      canMesh.setMatrixAt(i, m)
-      c.setHSL(0.24 + t.tone * 0.08, 0.42, 0.24 + t.tone * 0.1)
-      canMesh.setColorAt(i, c)
-    })
-    canMesh.instanceColor.needsUpdate = true
-    canMesh.castShadow = true
-    trunkMesh.castShadow = true
-
-    // hedge bushes in the Ambli median, either side of the BRTS lanes.
-    // The gap must track the station platform in Roads.jsx (centred at 88 m).
-    const rnd = mulberry32(31)
-    const bushItems = []
-    const eArm = armCurve(E)
-    const eLen = armLength(E)
-    if (eArm) {
-      for (let t = 42; t < eLen - 20; t += 6) {
-        if (t > 68 && t < 110) continue // station gap
-        for (const off of [-5.5, 5.5]) {
-          const p2 = curvePoint(eArm, t, off)
-          bushItems.push({ x: p2.x, z: p2.z, s: 0.5 + rnd() * 0.35 })
-        }
-      }
+    const trunks = addInstances(layer, shared.trunkGeo, shared.trunkMat, trees)
+    if (trunks) trunks.castShadow = true
+    const canopies = addInstances(
+      layer, shared.canopyGeo, shared.canopyMat, trees,
+      (mesh, t, i) => {
+        c.setHSL(0.24 + t.tone * 0.08, 0.42, 0.24 + t.tone * 0.1)
+        mesh.setColorAt(i, c)
+      },
+    )
+    if (canopies) {
+      canopies.instanceColor.needsUpdate = true
+      canopies.castShadow = true
     }
-    const bushGeo = new THREE.IcosahedronGeometry(0.9, 0)
-    bushGeo.translate(0, 0.6, 0)
-    const bushMat = new THREE.MeshLambertMaterial({ color: '#42622f', flatShading: true })
-    makeSway(bushMat, 0.2)
-    const bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushItems.length)
-    bushItems.forEach((b, i) => {
-      p.set(b.x, 0, b.z)
-      s.set(b.s, b.s, b.s)
-      m.compose(p, q, s)
-      bushMesh.setMatrixAt(i, m)
-    })
-    return [trunkMesh, canMesh, bushMesh]
-  }, [trees])
+
+    addInstances(
+      layer, shared.bushGeo, shared.bushMat,
+      greenery.bushes.filter(b => inBounds(bounds, b.x, b.z)),
+    )
+  }, [shared, greenery]))
 
   const groundTex = useMemo(groundTexture, [])
+  useEffect(() => () => groundTex.dispose(), [groundTex])
 
   // wet earth: simply darkens when it rains (no env map to reflect anyway)
   const groundColor = `#${new THREE.Color('#ffffff').lerp(new THREE.Color('#7d7468'), wet).getHexString()}`
 
-  // drive the foliage sway: a gentle base breeze + the live wind
+  // drive the foliage sway: a gentle base breeze + the live wind. The
+  // materials are shared, so this is one update for the whole city.
   const windTarget = 0.2 + (env?.windStrength ?? 0) * 1.15
   useFrame((_, dt) => {
-    for (const mesh of [canopies, bushes]) {
-      const sh = mesh.material.userData.shader
+    for (const mat of [shared.canopyMat, shared.bushMat]) {
+      const sh = mat.userData.shader
       if (!sh) continue
       sh.uniforms.uTime.value += dt
       sh.uniforms.uWind.value += (windTarget - sh.uniforms.uWind.value) * Math.min(1, dt * 2)
@@ -183,15 +186,15 @@ export default function Nature({ env }) {
 
   return (
     <group>
-      {/* dusty ground plane */}
+      {/* dusty ground plane. Still one disc about the origin: it has to
+          follow the camera before the city can stream properly, which is
+          part of the App.jsx work. */}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
-        <circleGeometry args={[560, 64]} />
+        <circleGeometry args={[GROUND_R, 64]} />
         <meshLambertMaterial map={groundTex} color={groundColor} />
       </mesh>
 
-      <primitive object={trunks} />
-      <primitive object={canopies} />
-      <primitive object={bushes} />
+      <primitive key={root.uuid} object={root} />
     </group>
   )
 }
