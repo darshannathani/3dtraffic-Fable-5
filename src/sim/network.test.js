@@ -359,3 +359,70 @@ test('the instance accessors agree with the module-level ones', () => {
     assert.equal(defaultNetwork.armByBearing(a.bearing)?.index, armByBearing(a.bearing)?.index)
   }
 })
+
+// ── the flyover has to survive the ways being cut into tiles ──────────
+//
+// The bake splits every way at each tile boundary, so a 1.5 km carriageway
+// arrives as four or five pieces sharing their end vertices. Anything that
+// reads the RAW ways therefore sees fragments; only the graph welds them back
+// together. The deck used to be assembled from raw ways, and on tiles it came
+// out at half length — the flyover stopped in mid-air south of the junction,
+// taking the service roads with it. Nothing about the scene may depend on
+// where the tile boundaries happened to fall.
+
+/** The region with every way cut wherever it crosses a `size` grid line. */
+function splitOnGrid(size) {
+  const cell = ([x, z]) => `${Math.floor(x / size)},${Math.floor(z / size)}`
+  const roads = []
+  for (const r of osm.roads) {
+    let start = 0
+    let key = cell(r.pts[0])
+    const flush = (from, to) => {
+      if (to - from >= 1) roads.push({ ...r, pts: r.pts.slice(from, to + 1) })
+    }
+    for (let i = 1; i < r.pts.length; i++) {
+      const k = cell(r.pts[i])
+      if (k === key) continue
+      flush(start, i)
+      start = i
+      key = k
+    }
+    flush(start, r.pts.length - 1)
+  }
+  return { roads, signals: osm.signals }
+}
+
+test('splitting the ways on a grid really does fragment the flyover', () => {
+  // guards the test itself: if the split stopped splitting, the tests below
+  // would pass while checking nothing
+  const whole = osm.roads.filter(r => r.bridge).length
+  const cut = splitOnGrid(250).roads.filter(r => r.bridge).length
+  assert.ok(cut > whole, `${cut} bridge pieces from ${whole} ways — nothing was cut`)
+})
+
+test('the through axis is the same length however the ways were cut', () => {
+  const whole = createNetwork(osm).spCenterline().getLength()
+  for (const size of [250, 500, 1000]) {
+    const cut = createNetwork(splitOnGrid(size)).spCenterline().getLength()
+    assert.ok(Math.abs(cut - whole) < 5,
+      `at ${size} m tiles the axis is ${cut.toFixed(0)} m, not ${whole.toFixed(0)} m`)
+  }
+})
+
+test('the deck still rises over the junction when the ways were cut', () => {
+  const whole = createNetwork(osm)
+  const cut = createNetwork(splitOnGrid(250))
+  assert.equal(cut.hasBridge, whole.hasBridge)
+  const mid = c => c.deckProfile(c.spCenterline().getLength() / 2)
+  assert.ok(Math.abs(mid(cut) - mid(whole)) < 0.3,
+    `the deck peaks at ${mid(cut).toFixed(1)} m on tiles vs ${mid(whole).toFixed(1)} m whole`)
+})
+
+test('the arms are the same however the ways were cut', () => {
+  const cut = createNetwork(splitOnGrid(250))
+  assert.equal(cut.armCount, armCount)
+  cut.arms.forEach((a, i) => {
+    assert.ok(Math.abs(a.length - arms[i].length) < 1, `arm ${i} changed length`)
+    assert.ok(Math.abs(a.bearing - arms[i].bearing) < 1, `arm ${i} changed bearing`)
+  })
+})

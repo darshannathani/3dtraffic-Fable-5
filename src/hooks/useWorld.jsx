@@ -80,10 +80,7 @@ export function WorldProvider({ radius = 900, children }) {
     if (!state.world) return null
     // the world reports everything in the scene frame already, so the focus
     // the scene is centred on is simply (0, 0)
-    return createNetwork(
-      { graph: state.world.nearGraph(0, 0), roads: state.world.features.roads },
-      { focus: [0, 0] },
-    )
+    return createNetwork({ graph: state.world.nearGraph(0, 0) }, { focus: [0, 0] })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.world])
 

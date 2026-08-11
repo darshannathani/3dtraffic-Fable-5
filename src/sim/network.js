@@ -184,8 +184,10 @@ export function halfWidthOf(arm) {
  *   - a baked region or tile — `{ roads, signals }`
  *   - a world from `sim/tiles.js` — `{ features, graph }`, whose graph is
  *     already built and cached, so passing the world avoids rebuilding it
- *   - an explicit `{ graph, roads }` pair, when the caller has a graph over a
- *     narrower band than the roads it wants the flyover found in
+ *   - an explicit `{ graph }`, when the caller has already built one over the
+ *     band it wants (the near band, say). Everything here comes off the graph,
+ *     so this is the cheapest form and the roads are only read when there is
+ *     no graph to build from.
  *
  * `focus` is in the SAME frame as the source's roads: the scene frame for a
  * world (whose features are already rebased) and for the bundled region. The
@@ -274,10 +276,17 @@ export function createNetwork(source = {}, {
    *
    * A bridge crossing over the junction is not one of its arms — in the graph
    * the two never meet, which is exactly right — so the deck is assembled from
-   * the bridge ways near the junction instead.
+   * the bridge EDGES near the junction instead.
+   *
+   * Edges, not the raw ways: a streamed world's ways are cut at every tile
+   * boundary, and `centreline()` builds its spine from a single way, so on
+   * tiles this found one 899 m fragment of a 1,486 m carriageway and the deck
+   * came out at half length — the flyover simply stopped in mid-air south of
+   * the junction. The graph is where split ways are welded back together, so
+   * asking it is both correct and the only thing that survives tiling.
    */
-  const bridgeWays = roads.filter(r =>
-    r.bridge && levelOf(r) > 0 && r.pts.some(p => fromJC(p) < workR * 1.6))
+  const bridgeWays = graph.edges.filter(e =>
+    e.bridge && levelOf(e) > 0 && e.pts.some(p => fromJC(p) < workR * 1.6))
 
   const hasBridge = bridgeWays.length > 0
 
@@ -403,4 +412,8 @@ export const armHalfWidth = i => defaultNetwork.armHalfWidth(i)
 export const spCenterline = () => defaultNetwork.spCenterline()
 export const deckProfile = (d, L) => defaultNetwork.deckProfile(d, L)
 
-export const network = { osm, graph, plLength, resample, closestOn, atLength, clipToRadius }
+// The polyline helpers, for callers drawing raw ways rather than arms. These
+// used to be handed out in a `network` bag alongside the bundled `osm.json`,
+// which was the last route by which a component could reach past the world it
+// was rendering and read the shipped region directly.
+export { plLength, resample, closestOn, atLength, clipToRadius }
