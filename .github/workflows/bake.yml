@@ -41,6 +41,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check this ref actually has the bake
+        # The workflow file lives on the default branch so the Run button
+        # appears, but the bake script may only exist on a feature branch —
+        # workflow_dispatch runs whatever ref you pick in "Use workflow from".
+        run: |
+          if [ ! -f scripts/build-osm.mjs ]; then
+            echo "::error::scripts/build-osm.mjs is not on ${{ github.ref_name }}."
+            echo "Re-run this workflow and pick a branch that has the bake in the"
+            echo "'Use workflow from' dropdown — e.g. claude/project-ahmedabad-expansion-5zr4jp."
+            exit 1
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
