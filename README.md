@@ -37,6 +37,56 @@ npm run dev
 
 Open the printed URL (usually http://localhost:5173).
 
+```bash
+npm test          # graph, routes and the OSM bake
+```
+
+## Baking the map
+
+The scene reads `src/data/osm.json`, baked from OpenStreetMap. There are two
+ways to produce it.
+
+**Whole city, from an extract** — the path that scales past one junction.
+Overpass will not serve a query the size of Ahmedabad, so the bake reads a
+local `.osm.pbf`:
+
+```bash
+curl -L -O https://download.openstreetmap.fr/extracts/asia/india/gujarat.osm.pbf
+node scripts/build-osm.mjs --pbf gujarat.osm.pbf
+```
+
+Call the script directly rather than through `npm run bake --`: some shells
+(PowerShell in particular) swallow the `--` separator, and npm then tries to
+read `--pbf` as one of its own config flags instead of passing it on. On
+Windows use `curl.exe`, since `curl` there is an alias for `Invoke-WebRequest`
+and does not understand `-O`.
+
+That writes two things:
+
+- `public/osm/` — the whole bounding box cut into 1 km tiles in one shared
+  coordinate frame, plus a manifest. `src/sim/tiles.js` loads these on demand;
+  the scene does not read them yet (that lands with the render lifecycle).
+- `src/data/osm.json` — the neighbourhood around the focus point, in the shape
+  the app imports today, with the focus junction at the origin.
+
+Useful flags: `--bbox s,w,n,e` to bake a different area, `--focus lat,lon` to
+centre the scene on another junction, `--tile-size`, `--no-tiles`,
+`--no-region`. `node scripts/build-osm.mjs --help` lists them all.
+
+The full city takes a few minutes. To check the pipeline works first, bake a
+small box around one junction — same command, seconds instead of minutes:
+
+```bash
+node scripts/build-osm.mjs --pbf gujarat.osm.pbf --bbox 23.01,72.46,23.04,72.50
+```
+
+**One junction, from Overpass** — `node scripts/fetch-osm.mjs`, unchanged
+apart from now emitting node ids too. Quicker when you only want a single
+intersection and don't want to download a state extract.
+
+Both outputs carry the OSM **node id** behind every road vertex, which is what
+lets the app rebuild the junction graph exactly rather than guessing.
+
 ## Live traffic (optional)
 
 ```bash
@@ -61,16 +111,64 @@ shows **SIMULATED FLOW** instead of **TOMTOM · LIVE**.
 ## Tuning
 
 Everything cinematic lives in named constants at the top of `src/config.js`:
-`BLOOM_STRENGTH`, `SUN_ELEVATION`, `SUN_AZIMUTH`, `FOG_DENSITY`, plus traffic
-knobs (`VEHICLE_COUNT`, signal timings) and the junction geometry itself.
-To retarget the twin to another junction, edit the `JUNCTION` block —
-coordinates, arm angles/names, circle radius.
+`BLOOM_STRENGTH`, `SUN_ELEVATION`, `SUN_AZIMUTH`, `FOG_DENSITY`, plus the
+traffic knob `VEHICLE_COUNT`.
+
+To retarget the twin to another junction, **re-bake with a different
+`--focus`**. There is nothing to hand-edit: the arms, their names, their
+bearings and their widths all come out of the road graph.
+
+## How the junction is worked out
+
+`src/sim/graph.js` turns the baked ways into a real network — nodes, edges and
+junctions — and `src/sim/network.js` builds the scene around whichever junction
+is most important near the origin.
+
+- Ways are **welded** into shared nodes, exactly where they share an OSM node
+  id and by proximity where an older bake has none. Different `layer`s never
+  weld, so the flyover does not fuse to the road it passes over.
+- Ways are **split** at shared nodes into edges, then **merged back** through
+  degree-2 nodes, so a road split by a lane-count change is one edge instead of
+  a phantom junction.
+- Nodes within ~30 m **cluster** into one junction, so a dual carriageway
+  crossing another reads as one junction with four arms rather than four
+  junctions with 11 m arms.
+- Arms are walked **outward** past the side streets that fragment them, with
+  limits on both per-node turn and total drift so an arm can't wander off down
+  a lane and come back pointing somewhere else.
+
+The junction has however many arms it really has — three, four, five or six.
+Anything that used to index arms as `N=0, E=1, S=2, W=3` now asks
+`armByBearing()` for the arm pointing a given way.
+
+## Streaming the city
+
+`src/sim/tiles.js` assembles the map on demand. `openWorld()` returns a tiled
+world when `public/osm/` exists and the bundled single region when it doesn't,
+behind one interface — so a fresh checkout that never ran the bake still works.
+
+- `ensure(x, z, radius)` loads the tiles near a point and evicts the ones left
+  behind, with hysteresis so a camera drifting along a boundary doesn't thrash.
+- `features` merges what's loaded into the **scene frame**; `rebase(x, z)`
+  moves the scene origin and reports the shift already-placed geometry must
+  take, so travelling far doesn't mean rebuilding everything.
+- `graph` is the road graph over the merged set, rebuilt only when tiles change.
+
+A road crossing a tile boundary is baked as two pieces sharing the crossing
+vertex's OSM node id, so merging the tiles welds it back into one edge with no
+junction invented at the seam. That property is what makes tiling viable, and
+it is why the bake carries node ids at all.
 
 ## Architecture
 
 | File | Role |
 | --- | --- |
-| `src/config.js` | Junction geometry, traffic + look constants |
+| `src/config.js` | Focus coordinates, traffic + look constants |
+| `src/sim/graph.js` | Welds baked ways into nodes/edges/junctions; n-arm junctions |
+| `src/sim/network.js` | The scene's junction and its arms, derived from the graph |
+| `src/sim/tiles.js` | Streaming tile world: load/evict by radius, rebasing, merged graph |
+| `scripts/build-osm.mjs` | City bake: `.osm.pbf` → tiles + focus region |
+| `scripts/lib/osm-pbf.mjs` | Streaming `.osm.pbf` reader (no runtime deps) |
 | `src/sim/routes.js` | Lane splines (left-hand traffic, clockwise circulation), arc-length sampled at 1 m |
 | `src/sim/traffic.js` | Signal phasing + car-following sim; writes matrices into 4 `InstancedMesh`es |
 | `src/components/TrafficSystem.jsx` | Per-type instanced vehicle meshes, per-instance colors |
@@ -90,5 +188,6 @@ Route positions are pre-sampled into flat `Float32Array`s, so the per-frame
 hot loop is array reads + one matrix compose per vehicle. Raise
 `TRAFFIC.VEHICLE_COUNT` to 2,000+ if your GPU is comfortable.
 
-*Building footprints and arm names are stylized approximations of the real
-Vastrapur junction, not survey data.*
+*Road centrelines, arm names and building footprints come from OpenStreetMap.
+Lane cross-sections, the BRTS corridor and building heights where OSM carries
+none are stylized approximations, not survey data.*

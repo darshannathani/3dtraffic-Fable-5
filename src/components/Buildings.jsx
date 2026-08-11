@@ -1,7 +1,21 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { buildings } from '../sim/buildings.js'
+import { useChunkLayers } from '../render/useChunkLayers.js'
+
+/**
+ * The city's buildings, built one chunk at a time.
+ *
+ * This used to extrude every footprint of the bundled region in a single
+ * `useMemo` that ran once and was never taken down — correct for a scene that
+ * never changes, impossible for one that streams. Now each resident chunk gets
+ * its own layer, built when the chunk arrives and disposed when it leaves.
+ *
+ * What is NOT per chunk matters just as much: the facade textures, the four
+ * materials and the water-tank geometry are made once for the whole city and
+ * added to layers as SHARED, so evicting one tile does not dispose the facade
+ * texture out from under every tile still standing.
+ */
 
 /** Deterministic RNG so the city doesn't reshuffle on hot reload. */
 function mulberry32(seed) {
@@ -128,95 +142,112 @@ function paint(geo, color) {
   return geo
 }
 
-export default function Buildings({ env }) {
-  const tex = useMemo(() => facadeTextures(), [])
+/**
+ * Everything made once for the whole city.
+ *
+ * Held outside the layers and handed to them as shared, so a chunk leaving
+ * takes only its own extrusions with it.
+ */
+function createSharedAssets() {
+  const tex = facadeTextures()
+  const nameTex = nameTexture('SATYAMEV ELITE')
 
-  const mats = useMemo(() => {
-    const facade = new THREE.MeshLambertMaterial({
-      map: tex.map, emissiveMap: tex.emis, emissive: '#ffb168',
-      emissiveIntensity: 0.35, vertexColors: true,
-    })
-    const roof = new THREE.MeshLambertMaterial({ vertexColors: true })
-    const shopfront = new THREE.MeshLambertMaterial({
-      color: '#6b5a48', emissive: '#ffd898', emissiveIntensity: 0.3,
-    })
-    const nameTex = nameTexture('SATYAMEV ELITE')
-    const nameBoard = new THREE.MeshLambertMaterial({
-      map: nameTex, emissiveMap: nameTex, emissive: '#ffffff', emissiveIntensity: 0.4,
-    })
-    return { facade, roof, shopfront, nameBoard }
-  }, [tex])
+  const facade = new THREE.MeshLambertMaterial({
+    map: tex.map, emissiveMap: tex.emis, emissive: '#ffb168',
+    emissiveIntensity: 0.35, vertexColors: true,
+  })
+  const roof = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const shopfront = new THREE.MeshLambertMaterial({
+    color: '#6b5a48', emissive: '#ffd898', emissiveIntensity: 0.3,
+  })
+  const nameBoard = new THREE.MeshLambertMaterial({
+    map: nameTex, emissiveMap: nameTex, emissive: '#ffffff', emissiveIntensity: 0.4,
+  })
 
-  const { meshes, tanks, board } = useMemo(() => {
-    const walls = []
-    const caps = []
-    const bands = []
-    const tankItems = []
-    const rnd = mulberry32(1043)
-    const c = new THREE.Color()
+  // the ubiquitous Sintex drums on Ahmedabad roofs, one geometry for the lot
+  const drum = new THREE.CylinderGeometry(0.9, 0.82, 1.5, 10)
+  drum.translate(0, 1.15, 0)
+  const stand = new THREE.BoxGeometry(1.7, 0.4, 1.7)
+  stand.translate(0, 0.2, 0)
+  const tank = mergeGeometries([drum, stand])
+  drum.dispose()
+  stand.dispose()
+  const tankMat = new THREE.MeshLambertMaterial({ color: '#ffffff' })
 
-    for (const b of buildings) {
-      const geo = extrudeFootprint(b.pts, b.height)
-      const cap = extractGroup(geo, 0)
-      const wall = extractGroup(geo, 1)
-      geo.dispose()
+  const all = [tex.map, tex.emis, nameTex, facade, roof, shopfront, nameBoard, tank, tankMat]
+  return {
+    mats: { facade, roof, shopfront, nameBoard },
+    tank,
+    tankMat,
+    dispose: () => all.forEach(r => r.dispose()),
+  }
+}
 
-      const tone = TONES[Math.floor(b.tone * TONES.length) % TONES.length]
-      if (wall) walls.push(paint(wall, c.set(tone).clone()))
-      if (cap) {
-        // roofs read as pale concrete, slightly varied
-        const v = 0.66 + b.tone * 0.12
-        caps.push(paint(cap, new THREE.Color(v, v, v * 1.04)))
-      }
+/** Extrude one chunk's footprints into `layer`. */
+function buildChunk(layer, index, shared) {
+  const walls = []
+  const caps = []
+  const bands = []
+  const tankItems = []
+  const rnd = mulberry32(1043)
+  const c = new THREE.Color()
 
-      // lit showroom band at street level on the bigger commercial plots
-      if (b.area > 380 && b.distJC < 220) {
-        const band = extrudeFootprint(b.pts, 3.6)
-        const bw = extractGroup(band, 1)
-        band.dispose()
-        if (bw) bands.push(bw)
-      }
+  for (const b of index.buildings) {
+    const geo = extrudeFootprint(b.pts, b.height)
+    const cap = extractGroup(geo, 0)
+    const wall = extractGroup(geo, 1)
+    geo.dispose()
 
-      // the ubiquitous Sintex drums on Ahmedabad roofs
-      if (b.area > 60) {
-        const n = b.area > 600 ? 2 : 1
-        for (let k = 0; k < n; k++) {
-          const v = b.pts[Math.floor(rnd() * b.pts.length)]
-          tankItems.push({
-            x: b.centroid[0] + (v[0] - b.centroid[0]) * 0.55,
-            z: b.centroid[1] + (v[1] - b.centroid[1]) * 0.55,
-            y: b.height,
-            s: 0.7 + rnd() * 0.6,
-            white: rnd() < 0.22,
-          })
-        }
-      }
+    const tone = TONES[Math.floor(b.tone * TONES.length) % TONES.length]
+    if (wall) walls.push(paint(wall, c.set(tone).clone()))
+    if (cap) {
+      // roofs read as pale concrete, slightly varied
+      const v = 0.66 + b.tone * 0.12
+      caps.push(paint(cap, new THREE.Color(v, v, v * 1.04)))
     }
 
-    const meshes = []
-    const push = (geos, mat, shadow) => {
-      if (!geos.length) return
-      const merged = mergeGeometries(geos, false)
-      geos.forEach(g => g.dispose())
-      if (!merged) return
-      const m = new THREE.Mesh(merged, mat)
-      m.castShadow = shadow
-      m.receiveShadow = shadow
-      meshes.push(m)
+    // lit showroom band at street level on the bigger commercial plots
+    if (b.area > 380 && b.distJC < 220) {
+      const band = extrudeFootprint(b.pts, 3.6)
+      const bw = extractGroup(band, 1)
+      band.dispose()
+      if (bw) bands.push(bw)
     }
-    push(walls, mats.facade, true)
-    push(caps, mats.roof, true)
-    push(bands, mats.shopfront, false)
 
-    // rooftop tanks, one instanced mesh for the lot
-    const drum = new THREE.CylinderGeometry(0.9, 0.82, 1.5, 10)
-    drum.translate(0, 1.15, 0)
-    const stand = new THREE.BoxGeometry(1.7, 0.4, 1.7)
-    stand.translate(0, 0.2, 0)
-    const tankGeo = mergeGeometries([drum, stand])
-    const tankMesh = new THREE.InstancedMesh(
-      tankGeo, new THREE.MeshLambertMaterial({ color: '#ffffff' }), tankItems.length,
-    )
+    if (b.area > 60) {
+      const n = b.area > 600 ? 2 : 1
+      for (let k = 0; k < n; k++) {
+        const v = b.pts[Math.floor(rnd() * b.pts.length)]
+        tankItems.push({
+          x: b.centroid[0] + (v[0] - b.centroid[0]) * 0.55,
+          z: b.centroid[1] + (v[1] - b.centroid[1]) * 0.55,
+          y: b.height,
+          s: 0.7 + rnd() * 0.6,
+          white: rnd() < 0.22,
+        })
+      }
+    }
+  }
+
+  // The merged geometry is this chunk's own, so the layer owns it; the
+  // materials are the city's, so they are added shared and survive eviction.
+  const push = (geos, mat, shadow) => {
+    if (!geos.length) return
+    const merged = mergeGeometries(geos, false)
+    geos.forEach(g => g.dispose())
+    if (!merged) return
+    const m = new THREE.Mesh(merged, mat)
+    m.castShadow = shadow
+    m.receiveShadow = shadow
+    layer.add(m, { shared: true })
+    layer.own(merged)
+  }
+  push(walls, shared.mats.facade, true)
+  push(caps, shared.mats.roof, true)
+  push(bands, shared.mats.shopfront, false)
+
+  if (tankItems.length) {
+    const tanks = new THREE.InstancedMesh(shared.tank, shared.tankMat, tankItems.length)
     const m4 = new THREE.Matrix4()
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
@@ -226,43 +257,49 @@ export default function Buildings({ env }) {
       p.set(t.x, t.y, t.z)
       s.set(t.s, t.s, t.s)
       m4.compose(p, q, s)
-      tankMesh.setMatrixAt(i, m4)
+      tanks.setMatrixAt(i, m4)
       col.set(t.white ? '#dfe3e6' : '#1a1a1c')
-      tankMesh.setColorAt(i, col)
+      tanks.setColorAt(i, col)
     })
-    tankMesh.instanceColor.needsUpdate = true
-    tankMesh.castShadow = true
+    tanks.instanceColor.needsUpdate = true
+    tanks.castShadow = true
+    // shared geometry and material, but the per-instance buffers are this
+    // chunk's — `InstancedMesh.dispose()` frees exactly those
+    layer.add(tanks, { shared: true })
+    layer.own(tanks)
+  }
 
-    // rooftop name board on the real SATYAMEV ELITE (the hand-traced 13-floor
-    // office), not whichever complex happens to be biggest
-    const hero = buildings.find(b => b.name === 'SATYAMEV ELITE')
+  // rooftop name board on the real SATYAMEV ELITE (the hand-traced 13-floor
+  // office), not whichever complex happens to be biggest
+  const hero = index.buildings.find(b => b.name === 'SATYAMEV ELITE')
+  if (hero) {
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 2.2, 0.4), shared.mats.nameBoard,
+    )
+    board.position.set(hero.centroid[0], hero.height + 1.6, hero.centroid[1])
+    layer.add(board, { shared: true })
+    layer.own(board.geometry)
+  }
+}
 
-    return { meshes, tanks: tankMesh, board: hero }
-  }, [mats])
+export default function Buildings({ env }) {
+  const shared = useMemo(() => createSharedAssets(), [])
+  useEffect(() => () => shared.dispose(), [shared])
+
+  const root = useChunkLayers(useCallback((features, layer, { chunkIndex }) => {
+    const index = chunkIndex()
+    if (index) buildChunk(layer, index, shared)
+  }, [shared]))
 
   // night: windows glow, showrooms blaze, name boards shine
   useEffect(() => {
     const glow = env?.windowGlow ?? 0.35
     const night = !!env?.night
     const dusk = !!env?.dusk
-    mats.facade.emissiveIntensity = glow
-    mats.shopfront.emissiveIntensity = night ? 2.4 : dusk ? 1.3 : 0.25
-    mats.nameBoard.emissiveIntensity = night ? 2.6 : dusk ? 1.6 : 0.35
-  }, [env?.windowGlow, env?.night, env?.dusk, mats])
+    shared.mats.facade.emissiveIntensity = glow
+    shared.mats.shopfront.emissiveIntensity = night ? 2.4 : dusk ? 1.3 : 0.25
+    shared.mats.nameBoard.emissiveIntensity = night ? 2.6 : dusk ? 1.6 : 0.35
+  }, [env?.windowGlow, env?.night, env?.dusk, shared])
 
-  return (
-    <group>
-      {meshes.map((m, i) => <primitive key={i} object={m} />)}
-      <primitive object={tanks} />
-
-      {board && (
-        <mesh
-          position={[board.centroid[0], board.height + 1.6, board.centroid[1]]}
-          material={mats.nameBoard}
-        >
-          <boxGeometry args={[16, 2.2, 0.4]} />
-        </mesh>
-      )}
-    </group>
-  )
+  return <primitive key={root.uuid} object={root} />
 }

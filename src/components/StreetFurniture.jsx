@@ -1,9 +1,24 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import {
-  spCenterline, deckProfile, armCurve, armLength, curvePoint, JC,
-} from '../sim/routes.js'
-import { pointClear } from '../sim/buildings.js'
+import { useWorld } from '../hooks/useWorld.jsx'
+import { useChunkLayers } from '../render/useChunkLayers.js'
+import { inBounds } from '../render/scatter.js'
+import { networkLamps } from '../render/planting.js'
+
+/**
+ * Streetlights (incl. on the flyover) + small street furniture.
+ * The real junction is unsignalised, so no traffic lights here.
+ *
+ * Every lamp here is placed by stepping along a road, so unlike the trees in
+ * Nature.jsx there is no per-chunk scatter at all: the whole run is laid out
+ * once from the network and each lamp is then filed under the chunk it lands
+ * in. That is what keeps the spacing even across a tile boundary — a chunk
+ * generating its own lamps would restart the 30 m step at every seam.
+ *
+ * Whether a lamp survives is still decided by ITS chunk's building index, so a
+ * lamp near a seam is tested against the tile that actually holds the
+ * footprints around it.
+ */
 
 // A flat, warm light pool for the road under a lamp: bright at the centre,
 // fading to nothing at the rim (additive), so streetlights actually throw
@@ -19,122 +34,113 @@ function poolGeometry(r, seg = 20) {
   return g
 }
 
-/** Streetlights (incl. on the flyover) + small street furniture.
- *  The real junction is unsignalised, so no traffic lights here. */
-const E = 1, W = 3
+/** Geometry and materials made once for the whole city. */
+function createSharedAssets() {
+  const poleGeo = new THREE.CylinderGeometry(0.09, 0.13, 7.4, 6)
+  poleGeo.translate(0, 3.7, 0)
+  const poleMat = new THREE.MeshLambertMaterial({ color: '#3c4046' })
+
+  const headGeo = new THREE.SphereGeometry(0.32, 10, 8)
+  headGeo.translate(0, 7.5, 0)
+  const headMat = new THREE.MeshLambertMaterial({
+    color: '#ffb763',
+    emissive: '#ffa04d',
+    emissiveIntensity: 4.5,
+  })
+
+  // warm light pool cast on the road under each lamp (off in daylight)
+  const poolGeo = poolGeometry(7)
+  const poolMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+
+  const all = [poleGeo, poleMat, headGeo, headMat, poolGeo, poolMat]
+  return {
+    poleGeo, poleMat, headGeo, headMat, poolGeo, poolMat,
+    dispose: () => all.forEach(r => r.dispose()),
+  }
+}
+
+/** One instanced mesh over shared geometry, owned by this chunk. */
+function addInstances(layer, geo, mat, items, atY = 0) {
+  if (!items.length) return null
+  const mesh = new THREE.InstancedMesh(geo, mat, items.length)
+  const m = new THREE.Matrix4()
+  const p = new THREE.Vector3()
+  const q = new THREE.Quaternion()
+  const s = new THREE.Vector3(1, 1, 1)
+  items.forEach((l, i) => {
+    p.set(l.x, l.y + atY, l.z)
+    m.compose(p, q, s)
+    mesh.setMatrixAt(i, m)
+  })
+  // shared geometry and material; the per-instance buffers are this chunk's
+  layer.add(mesh, { shared: true })
+  layer.own(mesh)
+  return mesh
+}
 
 export default function StreetFurniture({ env }) {
-  // ── streetlight positions: {x, y, z} (y = base height) ──
-  const lamps = useMemo(() => {
-    const list = []
-    const curve = spCenterline()
-    const CL = curve.getLength()
+  const { network } = useWorld()
 
-    // flanking the SP service roads, just off the kerb on each side
-    for (let d = 20; d < CL - 10; d += 30) {
-      for (const off of [-32, 21.5]) {
-        const p = curvePoint(curve, d, off)
-        if (pointClear(p.x, p.z, 1.5)) list.push({ x: p.x, y: 0, z: p.z })
-      }
+  const shared = useMemo(() => createSharedAssets(), [])
+  useEffect(() => () => shared.dispose(), [shared])
+
+  const lamps = useMemo(() => networkLamps(network), [network])
+
+  const root = useChunkLayers(useCallback((features, layer, { bounds, chunkIndex }) => {
+    const index = chunkIndex()
+    if (!index) return
+
+    const mine = lamps.filter(l =>
+      inBounds(bounds, l.x, l.z) && (!l.clear || index.pointClear(l.x, l.z, l.clear)))
+    if (!mine.length) return
+
+    const poles = addInstances(layer, shared.poleGeo, shared.poleMat, mine)
+    if (poles) poles.castShadow = true
+    addInstances(layer, shared.headGeo, shared.headMat, mine)
+
+    // the pool sits on the surface at the lamp's base — road or deck
+    const pools = addInstances(layer, shared.poolGeo, shared.poolMat, mine, 0.08)
+    if (pools) {
+      pools.frustumCulled = false
+      pools.renderOrder = 3
     }
-    // on the flyover median — the glowing spine of the bridge at night
-    for (let d = 40; d < CL - 30; d += 26) {
-      const p = curvePoint(curve, d, 0)
-      list.push({ x: p.x, y: deckProfile(d, CL), z: p.z, deck: true })
-    }
-    // along the Ambli Rd pavements
-    const eArm = armCurve(E)
-    const eLen = armLength(E)
-    if (eArm) {
-      for (let t = 34; t < eLen - 6; t += 28) {
-        for (const off of [-13.5, 13.5]) {
-          const p = curvePoint(eArm, t, off)
-          if (pointClear(p.x, p.z, 1.5)) list.push({ x: p.x, y: 0, z: p.z })
-        }
-      }
-    }
-    // a few down the thin west lane
-    const wArm = armCurve(W)
-    const wLen = armLength(W)
-    if (wArm) {
-      for (let t = 30; t < wLen - 5; t += 30) {
-        const p = curvePoint(wArm, t, 4.4)
-        if (pointClear(p.x, p.z, 1.2)) list.push({ x: p.x, y: 0, z: p.z })
-      }
-    }
-    return list
-  }, [])
+  }, [shared, lamps]))
 
-  const [poles, heads, pools, headMat, poolMat] = useMemo(() => {
-    const m = new THREE.Matrix4()
-    const p = new THREE.Vector3()
-    const q = new THREE.Quaternion()
-    const s = new THREE.Vector3(1, 1, 1)
-
-    const poleGeo = new THREE.CylinderGeometry(0.09, 0.13, 7.4, 6)
-    poleGeo.translate(0, 3.7, 0)
-    const poleMat = new THREE.MeshLambertMaterial({ color: '#3c4046' })
-    const poleMesh = new THREE.InstancedMesh(poleGeo, poleMat, lamps.length)
-
-    const headGeo = new THREE.SphereGeometry(0.32, 10, 8)
-    headGeo.translate(0, 7.5, 0)
-    const headMat = new THREE.MeshLambertMaterial({
-      color: '#ffb763',
-      emissive: '#ffa04d',
-      emissiveIntensity: 4.5,
-    })
-    const headMesh = new THREE.InstancedMesh(headGeo, headMat, lamps.length)
-
-    // warm light pool cast on the road under each lamp (off in daylight)
-    const poolMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-    const poolMesh = new THREE.InstancedMesh(poolGeometry(7), poolMat, lamps.length)
-    poolMesh.frustumCulled = false
-    poolMesh.renderOrder = 3
-
-    lamps.forEach((l, i) => {
-      p.set(l.x, l.y, l.z)
-      m.compose(p, q, s)
-      poleMesh.setMatrixAt(i, m)
-      headMesh.setMatrixAt(i, m)
-      // pool sits on the surface at the lamp's base (road or deck)
-      p.set(l.x, l.y + 0.08, l.z)
-      m.compose(p, q, s)
-      poolMesh.setMatrixAt(i, m)
-    })
-    poleMesh.castShadow = true
-    return [poleMesh, headMesh, poolMesh, headMat, poolMat]
-  }, [lamps])
-
-  // sodium-vapour lamps switch on at dusk / heavy weather; dark in daylight
+  // sodium-vapour lamps switch on at dusk / heavy weather; dark in daylight.
+  // The materials are shared, so this is one switch for the whole city.
   useEffect(() => {
     const on = !!env?.lightsOn
-    headMat.emissiveIntensity = on ? 4.5 : 0
-    poolMat.opacity = on ? 0.85 : 0   // light throw on the ground
-  }, [env?.lightsOn, headMat, poolMat])
+    shared.headMat.emissiveIntensity = on ? 4.5 : 0
+    shared.poolMat.opacity = on ? 0.85 : 0   // light throw on the ground
+  }, [env?.lightsOn, shared])
+
+  const JC = network?.JC
 
   return (
     <group>
-      <primitive object={poles} />
-      <primitive object={heads} />
-      <primitive object={pools} />
+      <primitive key={root.uuid} object={root} />
 
-      {/* paan kiosk + bench huddled against a pier (photo detail) */}
-      <group position={[JC.x - 34, 0, JC.z + 20]} rotation-y={0.4}>
-        <mesh position-y={1.1} castShadow>
-          <boxGeometry args={[2.2, 2.2, 1.6]} />
-          <meshLambertMaterial color="#c9a227" />
-        </mesh>
-        <mesh position={[2.2, 0.35, 0.4]}>
-          <boxGeometry args={[1.8, 0.12, 0.6]} />
-          <meshLambertMaterial color="#8a8276" />
-        </mesh>
-      </group>
+      {/* paan kiosk + bench huddled against a pier (photo detail). One prop
+          belonging to the junction rather than to any tile, so it is not
+          worth a layer of its own. */}
+      {JC && (
+        <group position={[JC.x - 34, 0, JC.z + 20]} rotation-y={0.4}>
+          <mesh position-y={1.1} castShadow>
+            <boxGeometry args={[2.2, 2.2, 1.6]} />
+            <meshLambertMaterial color="#c9a227" />
+          </mesh>
+          <mesh position={[2.2, 0.35, 0.4]}>
+            <boxGeometry args={[1.8, 0.12, 0.6]} />
+            <meshLambertMaterial color="#8a8276" />
+          </mesh>
+        </group>
+      )}
     </group>
   )
 }

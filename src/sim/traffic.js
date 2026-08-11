@@ -12,17 +12,29 @@ export const VEHICLE_TYPES = [
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 export class TrafficSim {
-  constructor(routes, junction) {
+  /**
+   * @param routes  from `buildRoutes(net)`
+   * @param net     the network those routes were built on. It used to be the
+   *                module-level one, which pinned the sim to the bundled
+   *                region however much city the renderer had streamed in.
+   */
+  constructor(routes, net) {
     this.routes = routes
-    this.junction = junction
+    this.network = net
     this.time = 0
     this.congestion = 0.7 // 0 = jammed … 1 = free flow (from TomTom)
-    // per-arm live congestion (indices match junction.arms: N,E,S,W)
-    this.armCongestion = [0.7, 0.7, 0.7, 0.7]
+    // Everything per-arm is sized from the junction the graph found, not the
+    // four arms this file used to assume. `armCount` is 3, 4, 5 or 6 depending
+    // on the junction, and arm indices are the graph's own ordering.
+    const armCount = net?.armCount ?? 0
+    this.armCount = armCount
+    const perArm = fill => Array.from({ length: armCount }, () => fill)
+    // per-arm live congestion, from TomTom or the simulated fallback
+    this.armCongestion = perArm(0.7)
     // per-arm MEASURED flow (mean speed/vmax of that arm's at-grade fleet),
     // updated every step — drives the road heatmap + HUD queue panel
-    this.armFlow = [1, 1, 1, 1]
-    this.stats = { queues: [0, 0, 0, 0], stopped: 0, moving: 0 }
+    this.armFlow = perArm(1)
+    this.stats = { queues: perArm(0), stopped: 0, moving: 0 }
     this.density = 1
     this.vehicles = []
     this.byRoute = routes.map(() => [])
@@ -129,7 +141,7 @@ export class TrafficSim {
   /** Feed per-arm congestion (0 jammed … 1 free) from live/simulated data. */
   setArmCongestion(arms) {
     if (!arms) return
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.armCount; i++) {
       if (arms[i] != null) this.armCongestion[i] = arms[i]
     }
   }
@@ -138,9 +150,9 @@ export class TrafficSim {
     this.time += dt
 
     // per-arm accumulators for measured flow + queue stats
-    const armSum = [0, 0, 0, 0]
-    const armCnt = [0, 0, 0, 0]
-    const queues = [0, 0, 0, 0]
+    const armSum = new Array(this.armCount).fill(0)
+    const armCnt = new Array(this.armCount).fill(0)
+    const queues = new Array(this.armCount).fill(0)
     let stopped = 0, moving = 0
 
     for (let r = 0; r < this.routes.length; r++) {
@@ -152,7 +164,7 @@ export class TrafficSim {
 
       // this route's congestion: at-grade lanes follow their arm; the
       // flyover stays expressway-fast regardless (it never signals)
-      const armC = this.armCongestion[arm] ?? this.congestion
+      const armC = (arm >= 0 ? this.armCongestion[arm] : null) ?? this.congestion
       const cong = route.atGrade ? armC : Math.max(0.8, this.congestion)
 
       let flowSum = 0, flowCnt = 0
@@ -204,7 +216,7 @@ export class TrafficSim {
         const ratio = v.speed / v.vmax
         flowSum += ratio; flowCnt++
         if (v.speed < 1.2) stopped++; else moving++
-        if (route.atGrade) {
+        if (route.atGrade && arm >= 0) {
           armSum[arm] += ratio; armCnt[arm]++
           if (v.speed < 1.2 && Math.abs(v.s - route.sJC) < 46) queues[arm]++
         }
@@ -215,7 +227,7 @@ export class TrafficSim {
       route.flow += (rf - route.flow) * 0.08
     }
 
-    for (let a = 0; a < 4; a++) {
+    for (let a = 0; a < this.armCount; a++) {
       const af = armCnt[a] ? armSum[a] / armCnt[a] : 1
       this.armFlow[a] += (af - this.armFlow[a]) * 0.08
     }
@@ -287,6 +299,25 @@ export class TrafficSim {
     }
     for (const mm of meshes) {
       if (mm) mm.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  /**
+   * Move every route by a scene-frame shift, for when the world rebases.
+   *
+   * Rebasing is a change of FRAME, not of place: the same tarmac, re-expressed
+   * about a new origin. Rebuilding the routes would be the obvious response
+   * and the wrong one — it throws away every vehicle's position and restarts
+   * the traffic. Translating keeps each vehicle's `s` (its distance along its
+   * route) exactly as valid as it was, so nothing on screen moves at all.
+   */
+  translate(dx, dz) {
+    if (!dx && !dz) return
+    for (const r of this.routes) {
+      for (let k = 0; k <= r.n; k++) {
+        r.xyz[k * 3] += dx
+        r.xyz[k * 3 + 2] += dz
+      }
     }
   }
 }

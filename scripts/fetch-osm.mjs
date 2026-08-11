@@ -7,15 +7,24 @@
  * coordinate frame. Mixing hand-drawn roads with traced buildings is what made
  * the roads cut through the buildings in the first place.
  *
+ * This is the SINGLE-JUNCTION path. Overpass cannot serve an area the size of
+ * a city, so anything bigger goes through scripts/build-osm.mjs, which reads a
+ * local .osm.pbf extract instead. Both write the same shape.
+ *
  * Run locally (Overpass is usually blocked in CI/sandboxes):
  *     node scripts/fetch-osm.mjs
  *
  * Output: src/data/osm.json
  *     {
  *       origin:    { lat, lon },              // the true junction node
- *       roads:     [{ name?, cls, oneway, bridge, layer, lanes?, pts }],
+ *       roads:     [{ name?, cls, oneway, bridge, layer, lanes?, nodes, pts }],
  *       buildings: [{ pts, height? }],
+ *       signals:   [nodeId, …],               // highway=traffic_signals
  *     }
+ *
+ * `nodes` carries the OSM node id behind each vertex, which is what lets
+ * src/sim/graph.js weld ways into a real junction graph. Keep this output in
+ * step with scripts/build-osm.mjs, which bakes the same shape from a .pbf.
  *
  * Everything is projected to a local ENU plane centred on the JUNCTION NODE
  * itself (not a hand-typed lat/lon), with +X = east and +Z = SOUTH to match the
@@ -44,7 +53,8 @@ const bbox = [SEED_LAT - dLat, SEED_LON - dLon, SEED_LAT + dLat, SEED_LON + dLon
 
 const query = `[out:json][timeout:120];
 (way["highway"](${bbox.join(',')});
- way["building"](${bbox.join(',')}););
+ way["building"](${bbox.join(',')});
+ node["highway"="traffic_signals"](${bbox.join(',')}););
 out body geom;`
 
 /** Overpass 406s without a User-Agent and intermittently returns an XML error page. */
@@ -184,9 +194,13 @@ const heightOf = tags => {
 
 const roads = roadWays.map(w => {
   const t = w.tags
-  const r = { cls: t.highway, pts: w.geometry.map(project) }
+  // reverse `oneway=-1` here rather than pushing the special case into the app
+  const flip = t.oneway === '-1' || t.oneway === 'reverse'
+  const geom = flip ? [...w.geometry].reverse() : w.geometry
+  const ids = flip ? [...w.nodes].reverse() : w.nodes
+  const r = { cls: t.highway, nodes: ids, pts: geom.map(project) }
   if (t.name) r.name = t.name
-  if (t.oneway === 'yes') r.oneway = true
+  if (t.oneway === 'yes' || t.oneway === '1' || t.oneway === 'true' || flip) r.oneway = true
   if (t.bridge && t.bridge !== 'no') r.bridge = true
   if (t.layer) r.layer = parseInt(t.layer, 10) || 0
   const lanes = parseInt(t.lanes, 10)
@@ -201,15 +215,26 @@ const buildings = buildingWays.map(w => {
   return b
 }).filter(b => b.pts.length >= 4)
 
+// only signals a kept road actually touches are worth writing out
+const onRoad = new Set(roads.flatMap(r => r.nodes))
+const signals = json.elements
+  .filter(e => e.type === 'node' && e.tags?.highway === 'traffic_signals')
+  .map(e => e.id)
+  .filter(id => onRoad.has(id))
+
 const out = {
   origin: { lat: origin.lat, lon: origin.lon },
   roads,
   buildings,
+  signals,
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const dest = `${__dirname}/../src/data/osm.json`
 await mkdir(dirname(dest), { recursive: true })
 await writeFile(dest, JSON.stringify(out))
-console.log(`Wrote ${roads.length} roads + ${buildings.length} footprints → src/data/osm.json`)
+console.log(
+  `Wrote ${roads.length} roads + ${buildings.length} footprints + ` +
+  `${signals.length} signals → src/data/osm.json`,
+)
 console.log(`\nSet JUNCTION.lat/lon in src/config.js to:\n  lat: ${origin.lat},\n  lon: ${origin.lon},`)

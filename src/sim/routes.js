@@ -1,32 +1,42 @@
 import * as THREE from 'three'
-import {
-  JC, DECK_Y, DECK_HALF, WORK_R,
-  spCenterline, deckProfile, armCurve, armPoints, armAngle,
-} from './network.js'
+import { defaultNetwork } from './network.js'
+import { CORRIDORS } from '../config.js'
 
 /**
- * Vakil Saheb Bridge road network.
+ * Driveable lanes, built from the junction the graph found.
  *
- * Geometry now comes from the REAL OpenStreetMap centrelines (see network.js),
- * not hand-placed control points, so the roads sit exactly where the buildings
- * do. This module's job is to turn those centrelines into driveable lanes.
+ * Geometry comes from the real OpenStreetMap centrelines (see network.js);
+ * this module's job is to turn those centrelines into lanes vehicles follow.
  *
- * - SP Ring Road: through traffic rides the FLYOVER (elevated, never stops);
+ * Arms are no longer the fixed N/E/S/W quartet this file used to hard-code —
+ * `network.js` derives however many arms the junction really has, and they are
+ * looked up here by COMPASS BEARING (`armByBearing`) rather than by index, so
+ * nothing breaks when a junction has three arms, or five, or when the bake
+ * moves to a different focus point. Every route records the arm index it
+ * enters on, which is what the sim indexes congestion by.
+ *
+ * - A flyover, where one exists, carries through traffic that never stops;
  *   service lanes run at grade on both sides of the piers.
- * - Ambli Bopal Rd (east): wide arm with a central BRTS bus corridor.
- * - West: one thin lane between two complexes.
+ * - A declared transit corridor (config.js CORRIDORS) puts buses in the
+ *   median of its arm and pushes general traffic outboard.
  *
  * All routes are arc-length sampled at ~1 m into flat arrays (x,y,z + heading)
  * so the per-frame lookup stays cheap. India = left-hand traffic throughout.
+ *
+ * `buildRoutes(net)` takes the network to build against. It used to read the
+ * module-level junction, which meant the SIM was pinned to the bundled region
+ * however much city the renderer had streamed in — the two would have drifted
+ * apart the moment the scene origin moved. It defaults to the bundled network
+ * so a caller with nothing better still gets the old behaviour.
  */
-
-export { JC, DECK_Y, DECK_HALF, spCenterline, deckProfile, armCurve, armAngle }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 
 // Lane offsets, measured off the real OSM carriageways rather than guessed.
 // Sign convention for spLane: + = left of southbound travel (the east side).
 const FLY_IN = 5.2, FLY_OUT = 8.6   // two lanes per elevated carriageway
+// General traffic on a transit arm starts outboard of the median busway.
+const BRTS_CLEAR = 6.0
 const SVC_SB = 14.0, SVC_SB2 = 17.5 // southbound service road sits ~+15.5
 const SVC_NB = -24.0, SVC_NB2 = -27.5 // northbound service road sits ~-25.7
 
@@ -34,8 +44,8 @@ const SVC_NB = -24.0, SVC_NB2 = -27.5 // northbound service road sits ~-25.7
  * A lane along SP Ring Road at a lateral offset (+ = east side when heading
  * south). elevated = follows the deck profile. reverse = northbound.
  */
-export function spLane(offset, elevated, reverse, n = 160) {
-  const c = spCenterline()
+export function spLane(net, offset, elevated, reverse, n = 160) {
+  const c = net.spCenterline()
   const L = c.getLength()
   const pts = []
   for (let i = 0; i <= n; i++) {
@@ -43,7 +53,7 @@ export function spLane(offset, elevated, reverse, n = 160) {
     const p = c.getPointAt(t)
     const tan = c.getTangentAt(t)
     const left = V(tan.z, 0, -tan.x) // left of southbound travel
-    const y = elevated ? deckProfile(t * L, L) + 0.15 : 0
+    const y = elevated ? net.deckProfile(t * L, L) + 0.15 : 0
     pts.push(V(p.x + left.x * offset, y, p.z + left.z * offset))
   }
   if (reverse) pts.reverse()
@@ -55,8 +65,8 @@ export function spLane(offset, elevated, reverse, n = 160) {
  * `arm` is the arm index (0..3 = N,E,S,W); t is metres outward from JC;
  * offset is metres to the left of OUTWARD travel.
  */
-export function armLane(arm, offset, tStart, tEnd, step = 8) {
-  const curve = armCurve(arm)
+export function armLane(net, arm, offset, tStart, tEnd, step = 8) {
+  const curve = net.armCurve(arm)
   if (!curve) return []
   const L = curve.getLength()
   const a = Math.max(0, Math.min(L, tStart))
@@ -74,8 +84,8 @@ export function armLane(arm, offset, tStart, tEnd, step = 8) {
 }
 
 /** How far an arm actually reaches (the west lane is a short stub). */
-export function armLength(arm) {
-  const c = armCurve(arm)
+export function armLength(net, arm) {
+  const c = net.armCurve(arm)
   return c ? c.getLength() : 0
 }
 
@@ -97,26 +107,26 @@ export function curvePoint(curve, t, off = 0) {
   }
 }
 
-const distJC = p => Math.hypot(p.x - JC.x, p.z - JC.z)
+const distJC = (JC, p) => Math.hypot(p.x - JC.x, p.z - JC.z)
 
 /** Approach portion: keep points until we first come within r of JC. */
-function untilNear(pts, r) {
+function untilNear(JC, pts, r) {
   const out = []
   for (const p of pts) {
     out.push(p)
-    if (distJC(p) < r) break
+    if (distJC(JC, p) < r) break
   }
   return out
 }
 
 /** Exit portion: points after the closest pass, outside radius r. */
-function afterJunction(pts, r) {
+function afterJunction(JC, pts, r) {
   let best = 0, bd = Infinity
   pts.forEach((p, i) => {
-    const d = distJC(p)
+    const d = distJC(JC, p)
     if (d < bd) { bd = d; best = i }
   })
-  return pts.slice(best).filter(p => distJC(p) > r)
+  return pts.slice(best).filter(p => distJC(JC, p) > r)
 }
 
 /**
@@ -126,7 +136,7 @@ function afterJunction(pts, r) {
  * METRES and uses floor(s) directly as an index into `xyz`. Changing `n` here
  * silently changes vehicle speed. Likewise `sJC` is an INDEX, not metres.
  */
-function finalize(pts, { entryArm, atGrade, weight, types = null }) {
+function finalize(JC, pts, { entryArm, atGrade, weight, types = null }) {
   const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.12)
   // The default 200-division arc-length table is far too coarse for a 700 m
   // route: getSpacedPoints would then bunch and stretch samples (gaps of 2.7 m
@@ -158,63 +168,153 @@ function finalize(pts, { entryArm, atGrade, weight, types = null }) {
   return { xyz, heading, len, n, sJC, atGrade, entryArm, weight, types }
 }
 
-// arm indices
-const N = 0, E = 1, S = 2, W = 3
+export function buildRoutes(net = defaultNetwork) {
+  if (!net) return []
+  const { JC, arms, hasBridge } = net
 
-export function buildRoutes() {
+  /**
+   * The arms this scene's bespoke cross-sections belong to, resolved by
+   * bearing.
+   *
+   * `armIndexByBearing` returns -1 when a junction has nothing pointing that
+   * way, and every route below is guarded on that, so a three-arm junction
+   * simply produces fewer routes instead of throwing.
+   */
+  const N = net.armIndexByBearing(0)
+  const E = net.armIndexByBearing(90)
+  const S = net.armIndexByBearing(180)
+  const W = net.armIndexByBearing(270)
+
+  /** The arm carrying a declared transit corridor, if any. */
+  const transitArm = CORRIDORS.transitBearing == null
+    ? -1
+    : net.armIndexByBearing(CORRIDORS.transitBearing)
+
   const routes = []
   const add = (pts, opts) => {
-    if (pts.length >= 4) routes.push(finalize(pts, opts))
+    if (pts.length >= 4) routes.push(finalize(JC, pts, opts))
+  }
+  /** Add a route only when every arm it needs actually exists. */
+  const addIf = (needed, pts, opts) => {
+    if (needed.every(i => i >= 0)) add(pts, opts)
   }
 
-  const eLen = armLength(E)
-  const wLen = armLength(W)
+  const eLen = armLength(net, E)
+  const wLen = armLength(net, W)
+  const tLen = armLength(net, transitArm)
 
-  // ── base SP at-grade service lanes ──
-  const sb1 = spLane(SVC_SB, false, false)
-  const sb2 = spLane(SVC_SB2, false, false)
-  const nb1 = spLane(SVC_NB, false, true)
-  const nb2 = spLane(SVC_NB2, false, true)
+  // ── at-grade service lanes flanking the through axis ──
+  const sb1 = spLane(net, SVC_SB, false, false)
+  const sb2 = spLane(net, SVC_SB2, false, false)
+  const nb1 = spLane(net, SVC_NB, false, true)
+  const nb2 = spLane(net, SVC_NB2, false, true)
 
-  // ── flyover: through traffic, never signalled ──
-  add(spLane(FLY_IN, true, false), { entryArm: N, atGrade: false, weight: 11, types: [0, 1, 2] })
-  add(spLane(FLY_OUT, true, false), { entryArm: N, atGrade: false, weight: 9, types: [0, 1, 2] })
-  add(spLane(-FLY_IN, true, true), { entryArm: S, atGrade: false, weight: 11, types: [0, 1, 2] })
-  add(spLane(-FLY_OUT, true, true), { entryArm: S, atGrade: false, weight: 9, types: [0, 1, 2] })
+  // ── the flyover: through traffic, never signalled ──
+  if (hasBridge) {
+    addIf([N], spLane(net, FLY_IN, true, false), { entryArm: N, atGrade: false, weight: 11, types: [0, 1, 2] })
+    addIf([N], spLane(net, FLY_OUT, true, false), { entryArm: N, atGrade: false, weight: 9, types: [0, 1, 2] })
+    addIf([S], spLane(net, -FLY_IN, true, true), { entryArm: S, atGrade: false, weight: 11, types: [0, 1, 2] })
+    addIf([S], spLane(net, -FLY_OUT, true, true), { entryArm: S, atGrade: false, weight: 9, types: [0, 1, 2] })
+  }
 
-  // ── SP at-grade through (service lanes) ──
-  add(sb1, { entryArm: N, atGrade: true, weight: 5 })
-  add(nb1, { entryArm: S, atGrade: true, weight: 5 })
+  // ── at-grade through movement along the axis ──
+  addIf([N], sb1, { entryArm: N, atGrade: true, weight: 5 })
+  addIf([S], nb1, { entryArm: S, atGrade: true, weight: 5 })
 
-  // ── turns between SP (at grade) and Ambli Rd ──
-  add([...untilNear(sb1, 30), ...armLane(E, -6, 26, eLen)],
-    { entryArm: N, atGrade: true, weight: 6 })
-  add([...untilNear(nb1, 30), ...armLane(E, -9.5, 26, eLen)],
-    { entryArm: S, atGrade: true, weight: 6 })
-  add([...armLane(E, 6, eLen, 26), ...afterJunction(nb1, 26)],
-    { entryArm: E, atGrade: true, weight: 6 })
-  add([...armLane(E, 9.5, eLen, 26), ...afterJunction(sb1, 26)],
-    { entryArm: E, atGrade: true, weight: 6 })
+  // ── movements between the axis and every cross arm ──
+  //
+  // These used to be four routes written out by hand for "Ambli Rd" plus four
+  // more for "the thin west lane". They are generated now, so a junction with
+  // two cross arms gets eight movements and one with four gets sixteen —
+  // and each arm is laned from its own width instead of a constant.
+  const axisArms = new Set([N, S].filter(i => i >= 0))
+  const crossArms = arms.filter(a => !axisArms.has(a.index))
 
-  // ── BRTS bus corridor (median lanes on Ambli, buses only) ──
-  add([...armLane(E, 2.4, eLen, 28), ...afterJunction(nb2, 26)],
-    { entryArm: E, atGrade: true, weight: 6, types: [3] })
-  add([...armLane(E, 2.4, eLen, 28), ...afterJunction(sb2, 26)],
-    { entryArm: E, atGrade: true, weight: 5, types: [3] })
-  add([...untilNear(sb2, 32), ...armLane(E, -2.4, 28, eLen)],
-    { entryArm: N, atGrade: true, weight: 5, types: [3] })
-  add([...untilNear(nb2, 32), ...armLane(E, -2.4, 28, eLen)],
-    { entryArm: S, atGrade: true, weight: 5, types: [3] })
+  /**
+   * Lane centres on an arm, measured off its median.
+   *
+   * The first lane clears any median transit corridor, then lanes step
+   * outward at 3.5 m. `+` is the inbound side, `-` the outbound side — the
+   * convention armLane(net, ) has always used.
+   */
+  const laneOffsets = arm => {
+    const perDir = Math.max(1, Math.round(net.armLanes(arm.index) / 2))
+    const base = arm.index === transitArm ? BRTS_CLEAR : 3.4
+    return Array.from({ length: perDir }, (_, k) => base + k * 3.5)
+  }
 
-  // ── the thin west lane: a bare trickle of two-wheelers/autos ──
-  add([...armLane(E, 6, eLen, 26), ...armLane(W, -1.7, 22, wLen)],
-    { entryArm: E, atGrade: true, weight: 0.3, types: [1, 2] })
-  add([...armLane(W, 1.7, wLen, 22), ...armLane(E, -6, 26, eLen)],
-    { entryArm: W, atGrade: true, weight: 0.3, types: [1, 2] })
-  add([...untilNear(sb2, 30), ...armLane(W, -1.7, 22, wLen)],
-    { entryArm: N, atGrade: true, weight: 0.15, types: [1, 2] })
-  add([...armLane(W, 1.7, wLen, 22), ...afterJunction(nb2, 26)],
-    { entryArm: W, atGrade: true, weight: 0.15, types: [1, 2] })
+  for (const c of crossArms) {
+    const cLen = armLength(net, c.index)
+    if (cLen < 30) continue
+    const lanes = laneOffsets(c)
+    // busier roads carry more of the fleet; a service lane stays a trickle
+    const weight = Math.max(0.3, c.rank / 0.9)
+
+    // axis → cross arm, and cross arm → axis
+    if (N >= 0) {
+      add([...untilNear(JC, sb1, 30), ...armLane(net, c.index, -lanes[0], 26, cLen)],
+        { entryArm: N, atGrade: true, weight })
+      add([...armLane(net, c.index, lanes.at(-1), cLen, 26), ...afterJunction(JC, sb1, 26)],
+        { entryArm: c.index, atGrade: true, weight })
+    }
+    if (S >= 0) {
+      add([...untilNear(JC, nb1, 30), ...armLane(net, c.index, -lanes.at(-1), 26, cLen)],
+        { entryArm: S, atGrade: true, weight })
+      add([...armLane(net, c.index, lanes[0], cLen, 26), ...afterJunction(JC, nb1, 26)],
+        { entryArm: c.index, atGrade: true, weight })
+    }
+  }
+
+  // through movements between opposing cross arms — the traffic that crosses
+  // under the flyover without ever touching the axis
+  for (const a of crossArms) {
+    for (const b of crossArms) {
+      if (a.index === b.index) continue
+      const spread = Math.abs(((a.bearing - b.bearing + 540) % 360) - 180)
+      if (spread < 110) continue // not opposite enough to be a through movement
+      const aLen = armLength(net, a.index)
+      const bLen = armLength(net, b.index)
+      if (aLen < 30 || bLen < 30) continue
+      add([
+        ...armLane(net, a.index, laneOffsets(a)[0], aLen, 24),
+        ...armLane(net, b.index, -laneOffsets(b)[0], 24, bLen),
+      ], { entryArm: a.index, atGrade: true, weight: Math.max(0.4, (a.rank + b.rank) / 1.6) })
+    }
+  }
+
+  // ── transit corridor: buses in the median of its arm ──
+  // Declared in config.js by bearing, because nothing in the baked OSM data
+  // marks the Janmarg busway. The arm it lands on comes from the graph.
+  if (transitArm >= 0 && tLen > 40) {
+    addIf([transitArm, S], [...armLane(net, transitArm, 2.4, tLen, 28), ...afterJunction(JC, nb2, 26)],
+      { entryArm: transitArm, atGrade: true, weight: 6, types: [3] })
+    addIf([transitArm, N], [...armLane(net, transitArm, 2.4, tLen, 28), ...afterJunction(JC, sb2, 26)],
+      { entryArm: transitArm, atGrade: true, weight: 5, types: [3] })
+    addIf([N, transitArm], [...untilNear(JC, sb2, 32), ...armLane(net, transitArm, -2.4, 28, tLen)],
+      { entryArm: N, atGrade: true, weight: 5, types: [3] })
+    addIf([S, transitArm], [...untilNear(JC, nb2, 32), ...armLane(net, transitArm, -2.4, 28, tLen)],
+      { entryArm: S, atGrade: true, weight: 5, types: [3] })
+  }
+
+  // ── any arm the bespoke cross-sections above did not cover ──
+  // A junction with five or six arms gets its remaining movements generated
+  // rather than dropped: each spare arm is linked to the busiest arm it can
+  // reach, so nothing ends up as scenery with no traffic on it.
+  const covered = new Set(routes.map(r => r.entryArm))
+  for (const arm of arms) {
+    if (covered.has(arm.index)) continue
+    const partner = arms
+      .filter(a => a.index !== arm.index && a.length > 40)
+      .sort((a, b) => b.rank - a.rank)[0]
+    if (!partner) continue
+    const aLen = armLength(net, arm.index)
+    const pLen = armLength(net, partner.index)
+    const weight = Math.max(0.4, arm.rank / 4)
+    add([...armLane(net, arm.index, 3.4, aLen, 24), ...armLane(net, partner.index, -3.4, 24, pLen)],
+      { entryArm: arm.index, atGrade: true, weight })
+    add([...armLane(net, partner.index, 3.4, pLen, 24), ...armLane(net, arm.index, -3.4, 24, aLen)],
+      { entryArm: partner.index, atGrade: true, weight })
+  }
 
   return routes
 }
