@@ -139,27 +139,31 @@ node -e "…playwright-core screenshot…"   # see git log for the exact recipe
 Chromium is already on the box at
 `/opt/pw-browsers/chromium-1194/chrome-linux/chrome`; launch it through
 `playwright-core` with `--use-angle=swiftshader --enable-unsafe-swiftshader`
-and give the page ~6 s before shooting. **Pin the weather** by clicking one of
-the HUD presets (Night is the useful one — it turns the lamps on) before the
-shot, or the wall clock moves the sun between two builds and nothing is
-comparable. Compare against a screenshot of the
+and give the page ~6 s before shooting. Compare against a screenshot of the
 previous commit: `git worktree add` a second checkout at the old SHA, symlink
 `node_modules` into it, build it on another port, and shoot both.
 
-Two settings matter for a comparable shot, both learned the hard way:
+Three settings make two shots comparable, all learned the hard way:
 
-- **Pin the clock**, not just the weather. `page.clock.install({time})` +
-  `clock.resume()` puts the live sun wherever you want it — 2026-08-11T07:00:00Z
-  is midday IST, which is the only way to see road surfaces at all. Do NOT use
-  `setFixedTime`: a frozen `Date` upsets the adaptive-DPR monitor and the canvas
-  comes out blank, which looks exactly like a rendering bug.
-- **Turn Film FX off** before shooting (the HUD button label contains a bullet,
-  so match on `textContent.includes`, not equality). Under swiftshader the
+- **Pin the clock.** `page.clock.install({time})` + `clock.resume()` puts the
+  live sun wherever you want it — 2026-08-11T07:00:00Z is midday IST, which is
+  the only way to see road surfaces at all. Without it the wall clock moves the
+  sun between two builds and nothing is comparable. Do NOT use `setFixedTime`:
+  a frozen `Date` upsets the adaptive-DPR monitor and the canvas comes out
+  blank, which looks exactly like a rendering bug.
+- **Pin the weather** by clicking a preset in the segmented control
+  (`.hud-seg button`, matched on exact text). Night is the useful one — it
+  turns the lamps on.
+- **Turn Film FX off** (`.hud-toggles button`). Under swiftshader the
   post-processing pass renders nothing at all once the scene gets large — a
   fully blank canvas, no console error, WebGL context alive, frames still
   ticking at 6 fps. It reproduces on commits long before this work and only in
   software GL, so it is a harness limitation rather than an app bug, but it will
   waste an hour if you meet it without knowing.
+
+Assert the toggle state you think you set, rather than assuming the click
+landed. A missed click looks like a rendering regression: an hour went into a
+"mysterious blue overlay" that was the congestion layer still switched on.
 
 **Shoot the streamed path too, not just the fallback.** A fresh checkout has no
 `public/osm/`, so `openWorld` returns the single-chunk region and a per-chunk
@@ -211,6 +215,15 @@ systematic line along a tile boundary is a seam.
   Per tile it is fine; over a whole city it is not. Keep it per tile — and
   build it once per chunk, via `useWorld().chunkIndex(key)`, not once per
   component.
+- **Constants measured off a photograph drift, and fail silently.** The street
+  lights' lateral offsets were taken from the real cross-section, and stopped
+  being true the moment the arms became as wide as the graph says they are:
+  every one of the 69 at-grade lamps landed inside a road corridor and
+  `pointClear()` deleted it, leaving only the 23 on the deck. Nobody noticed for
+  weeks, because the failure is an absence. `standClear()` walks each lamp out
+  along its own normal until it finds verge instead — 81 of 92 place now. If you
+  add anything positioned by a hand-measured offset, give it a way to find its
+  own place, and a count you can assert on.
 - **Never `assert.equal` a network or a world in a test.** They hold the whole
   graph, and node's failure output tries to pretty-print it — the run does not
   fail, it hangs with no output at all. Compare a scalar off them instead.
@@ -254,15 +267,3 @@ and unbounded in a streamed world, so it extends as far as the tiles do. In the
 bundled region it is still clipped to `SCATTER_R` about the origin, because
 that world is one unbounded chunk and the clip is the only thing making the
 count finite.
-
-**Every at-grade street light is culled, and has been for a while.** Of the
-89 lamps `networkLamps()` lays out, only the 23 on the flyover deck survive:
-`pointClear()` rejects all 44 flanking the service roads and all 22 along
-Ambli Rd, because the offsets they are placed at (±32 m and ±21.5 m off the
-through axis, ±13.5 m off the arm) land on tarmac once the arm is as wide as
-the graph says it is. This predates the streaming work — the conversion
-reproduces it exactly, and it was confirmed against the old module-level
-`pointClear` — but it means the at-grade streetlights have quietly not existed
-since the arms stopped being hand-authored. Fixing it means deriving the
-offsets from `armHalfWidth()` rather than from constants tuned to the old
-hand-written cross-section.

@@ -98,8 +98,8 @@ export function networkGreenery(net) {
 }
 
 /**
- * Every streetlight in the scene: `{x, y, z}` with y the base height, plus the
- * clearance each one needs from buildings and tarmac.
+ * Every streetlight in the scene: `{x, y, z}` with y the base height, the
+ * clearance it needs, and the direction to shove it in if it does not have it.
  *
  * A lamp on the flyover deck carries no clearance — it stands on the bridge,
  * and testing it against the ground below would delete the lot.
@@ -108,20 +108,36 @@ export function networkLamps(net) {
   const list = []
   if (!net) return list
 
+  /**
+   * One lamp at `off` metres to the side of a curve.
+   *
+   * `nx, nz` point AWAY from the centreline, which is what lets the caller
+   * stand the lamp off a carriageway that turns out to be wider than the
+   * nominal offset — see `standClear()`.
+   */
+  const at = (curve, d, off, clear, extra = {}) => {
+    const p = curvePoint(curve, d, off)
+    // curvePoint offsets along (cos ry, -sin ry); away from the road is the
+    // side the offset already points to
+    const s = Math.sign(off) || 1
+    list.push({
+      x: p.x, y: 0, z: p.z, clear,
+      nx: s * Math.cos(p.ry), nz: -s * Math.sin(p.ry),
+      ...extra,
+    })
+  }
+
   const curve = net.spCenterline()
   const CL = curve.getLength()
 
   // flanking the SP service roads, just off the kerb on each side
   for (let d = 20; d < CL - 10; d += 30) {
-    for (const off of [-32, 21.5]) {
-      const p = curvePoint(curve, d, off)
-      list.push({ x: p.x, y: 0, z: p.z, clear: 1.5 })
-    }
+    for (const off of [-32, 21.5]) at(curve, d, off, 1.5)
   }
   // on the flyover median — the glowing spine of the bridge at night
   for (let d = 40; d < CL - 30; d += 26) {
     const p = curvePoint(curve, d, 0)
-    list.push({ x: p.x, y: net.deckProfile(d, CL), z: p.z, deck: true, clear: 0 })
+    list.push({ x: p.x, y: net.deckProfile(d, CL), z: p.z, deck: true, clear: 0, nx: 0, nz: 0 })
   }
 
   // along the Ambli Rd pavements
@@ -129,10 +145,7 @@ export function networkLamps(net) {
   if (eArm) {
     const eLen = eArm.getLength()
     for (let t = 34; t < eLen - 6; t += 28) {
-      for (const off of [-13.5, 13.5]) {
-        const p = curvePoint(eArm, t, off)
-        list.push({ x: p.x, y: 0, z: p.z, clear: 1.5 })
-      }
+      for (const off of [-13.5, 13.5]) at(eArm, t, off, 1.5)
     }
   }
 
@@ -140,11 +153,35 @@ export function networkLamps(net) {
   const wArm = net.armCurve(net.armIndexByBearing(270))
   if (wArm) {
     const wLen = wArm.getLength()
-    for (let t = 30; t < wLen - 5; t += 30) {
-      const p = curvePoint(wArm, t, 4.4)
-      list.push({ x: p.x, y: 0, z: p.z, clear: 1.2 })
-    }
+    for (let t = 30; t < wLen - 5; t += 30) at(wArm, t, 4.4, 1.2)
   }
 
   return list
+}
+
+/** How far out a lamp may be shoved to find the verge, and in what steps. */
+const STAND_STEP = 1.5
+const STAND_MAX = 12
+
+/**
+ * Move a lamp outward until it is off the tarmac, or give up on it.
+ *
+ * The offsets above are measured from photographs of the junction, and they
+ * stopped being true the moment the arms became as wide as the graph says they
+ * are: every one of the 69 at-grade lamps was landing inside a road corridor
+ * and being culled, leaving only the 23 on the flyover deck. Rather than
+ * re-tuning constants that will drift again at the next junction, each lamp
+ * now walks out along its own normal until it finds verge.
+ *
+ * Returns the placed lamp, or null when there is no room within `STAND_MAX` —
+ * which is the honest answer for a lamp inside a dual carriageway.
+ */
+export function standClear(lamp, isClear) {
+  if (!lamp.clear) return lamp
+  for (let d = 0; d <= STAND_MAX; d += STAND_STEP) {
+    const x = lamp.x + lamp.nx * d
+    const z = lamp.z + lamp.nz * d
+    if (isClear(x, z, lamp.clear)) return d ? { ...lamp, x, z } : lamp
+  }
+  return null
 }

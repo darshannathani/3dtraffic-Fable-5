@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useWorld } from '../hooks/useWorld.jsx'
 import { useChunkLayers } from '../render/useChunkLayers.js'
 import { inBounds } from '../render/scatter.js'
-import { networkLamps } from '../render/planting.js'
+import { networkLamps, standClear } from '../render/planting.js'
 
 /**
  * Streetlights (incl. on the flyover) + small street furniture.
@@ -96,8 +96,12 @@ export default function StreetFurniture({ env }) {
     const index = chunkIndex()
     if (!index) return
 
-    const mine = lamps.filter(l =>
-      inBounds(bounds, l.x, l.z) && (!l.clear || index.pointClear(l.x, l.z, l.clear)))
+    // Filed by where the lamp was LAID OUT, so it belongs to exactly one
+    // chunk however far it then has to be shoved to find verge.
+    const mine = lamps
+      .filter(l => inBounds(bounds, l.x, l.z))
+      .map(l => standClear(l, index.pointClear))
+      .filter(Boolean)
     if (!mine.length) return
 
     const poles = addInstances(layer, shared.poleGeo, shared.poleMat, mine)

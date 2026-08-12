@@ -16,9 +16,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { networkGreenery, networkLamps, SCATTER_R, BLOCK_TREES_PER_KM2 } from './planting.js'
+import {
+  networkGreenery, networkLamps, standClear, SCATTER_R, BLOCK_TREES_PER_KM2,
+} from './planting.js'
 import { chunkRandom, inBounds, scatterInBounds } from './scatter.js'
 import { createNetwork } from '../sim/network.js'
+import { createChunkIndex } from '../sim/buildings.js'
 import osm from '../data/osm.json' with { type: 'json' }
 
 const net = createNetwork(osm, { required: true })
@@ -144,4 +147,62 @@ test('an unbounded chunk still scatters a finite, bounded crop', () => {
 test('a chunk with no ground under it grows nothing', () => {
   assert.deepEqual(scatter('far', { x0: 5000, z0: 5000, x1: 5250, z1: 5250 }), [])
   assert.deepEqual(scatter('none', null), [])
+})
+
+// ── standing a lamp off the tarmac ────────────────────────────────────
+//
+// The lateral offsets in networkLamps() are measured from photographs, and
+// they stopped being true once the arms became as wide as the graph says they
+// are: all 69 at-grade lamps were landing inside a road corridor and being
+// culled, leaving only the 23 on the deck. `standClear` walks each one out
+// along its own normal instead of trusting the constant.
+
+test('every at-grade lamp carries a unit normal to walk out along', () => {
+  for (const l of networkLamps(net)) {
+    if (!l.clear) continue // deck lamps stand on the bridge and never move
+    const len = Math.hypot(l.nx, l.nz)
+    assert.ok(Math.abs(len - 1) < 1e-9, `normal is ${len.toFixed(3)} long, not 1`)
+  }
+})
+
+test('a lamp already on the verge is left exactly where it was', () => {
+  const lamp = { x: 10, z: 20, clear: 1.5, nx: 1, nz: 0 }
+  assert.equal(standClear(lamp, () => true), lamp)
+})
+
+test('a lamp on tarmac walks out, and stops as soon as it is clear', () => {
+  const lamp = { x: 0, z: 0, clear: 1.5, nx: 1, nz: 0 }
+  // clear from 4 m out; the walk is in 1.5 m steps, so it should stop at 4.5
+  const placed = standClear(lamp, x => x >= 4)
+  assert.ok(placed, 'gave up on a lamp that had room')
+  assert.equal(placed.z, 0, 'the lamp left its normal')
+  assert.ok(placed.x >= 4 && placed.x < 6, `stopped at ${placed.x}, not the first clear step`)
+})
+
+test('a lamp walks along its own normal, not along an axis', () => {
+  const s = Math.SQRT1_2
+  const placed = standClear({ x: 0, z: 0, clear: 1.5, nx: s, nz: s }, (x, z) => x + z > 5)
+  assert.ok(placed)
+  assert.ok(Math.abs(placed.x - placed.z) < 1e-9, 'the lamp did not follow its normal')
+})
+
+test('a lamp with no room anywhere is dropped, not left on the road', () => {
+  assert.equal(standClear({ x: 0, z: 0, clear: 1.5, nx: 1, nz: 0 }, () => false), null)
+})
+
+test('a deck lamp is never moved and never dropped', () => {
+  const deck = { x: 3, z: 4, y: 8.6, deck: true, clear: 0, nx: 0, nz: 0 }
+  assert.equal(standClear(deck, () => false), deck)
+})
+
+test('standing them off the tarmac is what makes the lamps exist at all', () => {
+  // a guard on the defect itself: with the raw offsets almost nothing
+  // survives, and the scene has no street lighting below the flyover
+  const index = createChunkIndex(osm, { streaming: false })
+  const lamps = networkLamps(net)
+  const raw = lamps.filter(l => !l.clear || index.pointClear(l.x, l.z, l.clear))
+  const stood = lamps.map(l => standClear(l, index.pointClear)).filter(Boolean)
+  assert.ok(raw.length < 30, `the raw offsets now keep ${raw.length} lamps — has the cull changed?`)
+  assert.ok(stood.length > 70, `only ${stood.length} lamps found verge`)
+  assert.ok(stood.length > raw.length * 2)
 })
