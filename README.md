@@ -103,7 +103,13 @@ shows **SIMULATED FLOW** instead of **TOMTOM · LIVE**.
 
 ## Controls
 
-- **Drag** to orbit, **scroll** to zoom (damped, never top-down)
+- **W A S D** or the **arrow keys** to travel across the city; hold **Shift**
+  to go faster. Speed scales with how far you are zoomed out, so one key feels
+  right at street level and at altitude. The world streams tiles in as you go.
+- **Drag** to orbit, **right-drag** to pan, **scroll** to zoom (damped, never
+  top-down). On a touchscreen: one finger orbits, two fingers pinch and pan.
+- **K** (hold) for the keybindings panel, **H** for wallpaper view, **F** for
+  fullscreen
 - **Cinematic** — slow automatic orbit
 - **Film FX** — toggle bloom / AO / depth-of-field / vignette
 - **Vehicle density** slider — 15%–100% of the fleet

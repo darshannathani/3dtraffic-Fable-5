@@ -20,6 +20,7 @@ import TrafficSystem from './components/TrafficSystem.jsx'
 import CongestionOverlay from './components/CongestionOverlay.jsx'
 import Effects from './components/Effects.jsx'
 import CameraRig from './components/CameraRig.jsx'
+import Travel from './components/Travel.jsx'
 import WorldDriver from './components/WorldDriver.jsx'
 import HUD from './components/HUD.jsx'
 import Keybindings from './components/Keybindings.jsx'
@@ -134,6 +135,8 @@ function Scene() {
           {sim && <TrafficSystem sim={sim} env={env} heat={heat} />}
           {fx && <Effects env={env} cinematic={cinematic} />}
           <CameraRig cinematic={cinematic} />
+          {/* after CameraRig: it reads the controls that makeDefault publishes */}
+          <Travel />
         </Suspense>
       </Canvas>
 

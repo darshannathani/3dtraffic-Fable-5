@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 
 const SHORTCUTS = [
-  { keys: ['K'], label: 'Hold to show this panel' },
-  { keys: ['W'], label: 'Hide the panel · wallpaper view' },
-  { keys: ['F'], label: 'Toggle fullscreen' },
+  { keys: ['W', 'A', 'S', 'D'], label: 'Travel across the city' },
+  { keys: ['↑', '←', '↓', '→'], label: 'The same, on the arrow keys' },
+  { keys: ['Shift'], label: 'Hold while travelling · go faster' },
   { keys: ['Drag'], label: 'Orbit camera' },
-  { keys: ['Right drag'], label: 'Pan across the city' },
+  { keys: ['Right drag'], label: 'Pan' },
   { keys: ['Scroll'], label: 'Zoom in / out' },
+  { keys: ['Two fingers'], label: 'Pinch to zoom · drag to pan' },
+  { keys: ['K'], label: 'Hold to show this panel' },
+  { keys: ['H'], label: 'Hide the interface · wallpaper view' },
+  { keys: ['F'], label: 'Toggle fullscreen' },
 ]
 
 export default function Keybindings() {

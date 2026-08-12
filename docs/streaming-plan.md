@@ -21,6 +21,7 @@ more. What is left is at the bottom, under "Still outstanding".
 | `src/render/planting.js` | `networkGreenery(net)`, `networkLamps(net)` — pure placement, tested |
 | `src/render/roadworks.js` | `roadPlan(net)`, `walk()`, `itemsIn()`, `ribbonRuns()` — pure placement, tested |
 | `src/sim/follow.js` | `follow(world, x, z, r)` — the ensure/rebase policy, tested |
+| `src/sim/travel.js` | `PAN_KEYS`, `groundBasis()`, `travelStep()` — how a held key moves the view, tested |
 | `src/sim/routes.js` | `buildRoutes(net)` — driveable lanes for whichever junction |
 | `src/hooks/useWorld.jsx` | `<WorldProvider>` / `useWorld()` → `{world, generation, network, chunkIndex}` |
 
@@ -126,6 +127,32 @@ becomes: build **per chunk** through `useChunkLayers`, keyed by chunk.
    `useTomTomFlow(arms)`, and the HUD's arm list. Nothing in the render path
    imports the bundled region any more.
 
+5. ~~**Something to travel with**~~ — **done**. The city streamed, and nothing
+   could reach it: 877 committed tiles and the only way across them was
+   right-dragging one screen-width at a time. `<Travel>` gives WASD and the
+   arrow keys, Shift to hurry.
+
+   It moves the camera AND the controls target by the same delta, which is a
+   pan — heading and zoom untouched. `WorldDriver` is watching that same target
+   and streams as it moves, so travel needed no new push path; it feeds the one
+   that was already there.
+
+   Two decisions worth keeping:
+
+   - **Speed is a multiple of the orbit distance**, floored and capped. A fixed
+     m/s can only feel right at one zoom: correct down at the junction is
+     glacial from altitude. Tying it to how far you are pulled back makes one
+     key work at both ends.
+   - **A frame's travel is capped** (`MAX_STEP`, 250 m). `useFrame`'s delta is
+     wall-clock, so a backgrounded tab hands back several seconds on the frame
+     it wakes up — uncapped that is a kilometres-long teleport that rebases,
+     evicts the whole resident set and reloads it, for a movement nobody made.
+
+   The arithmetic is all in `sim/travel.js` and tested; the component is
+   listeners and one frame callback. Same split as `follow.js`, for the same
+   reason — there are no render tests, so anything left inside `useFrame` can
+   only be checked by looking at it.
+
 ## Verifying
 
 There are no render tests; correctness is by eye. The loop that worked:
@@ -224,6 +251,16 @@ systematic line along a tile boundary is a seam.
   along its own normal until it finds verge instead — 81 of 92 place now. If you
   add anything positioned by a hand-measured offset, give it a way to find its
   own place, and a count you can assert on.
+- **A key held when the window blurs never sends its keyup.** The camera coasts
+  across Ahmedabad on its own until you come back and press the key again to
+  cancel it. `Travel` clears the held set on `blur`; anything else that latches
+  a key down needs the same.
+- **Check the key is free before binding it.** W was the wallpaper toggle, and
+  binding it to travel as well meant every step north also flashed the
+  interface off. The toggle moved to H. The bindings are spread across four
+  components (`App`, `HUD`, `Keybindings`, `Travel`) with no registry, so grep
+  before you add one — and the panel in `Keybindings.jsx` is written by hand,
+  so it does not follow on its own.
 - **Never `assert.equal` a network or a world in a test.** They hold the whole
   graph, and node's failure output tries to pretty-print it — the run does not
   fail, it hangs with no output at all. Compare a scalar off them instead.
@@ -239,12 +276,15 @@ unknown margin. Download the `bake-tiles` artifact from the Actions run, point
 that changes how much of the city can be alive at once.
 
 **Panning only ever moves the frame, never the subject.** The network stays
-anchored to wherever the scene opened, so pan far enough and you are looking at
-streamed tiles around a junction whose flyover, lamps and traffic are all
+anchored to wherever the scene opened, so travel far enough and you are looking
+at streamed tiles around a junction whose flyover, lamps and traffic are all
 kilometres behind you. Making the anchor follow the camera — re-centring on the
-nearest major junction — is the next real feature, and it is a bigger decision
-than it looks: it changes what the sim is simulating, and the HUD's title with
-it.
+nearest major junction — is a bigger decision than it looks: it changes what
+the sim is simulating, and the HUD's title with it.
+
+This used to be theoretical, because nothing could travel far enough to see it.
+It is not any more: `Travel` (below) crosses a kilometre in a couple of seconds,
+so it is now the most visible thing wrong with the streamed city.
 
 **A rebase repositions the layers one frame late.** `world.rebase()` and the
 camera shift happen in the frame callback; the layer groups are repositioned by

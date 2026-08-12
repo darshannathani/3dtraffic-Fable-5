@@ -40,13 +40,16 @@ export default function HUD({
   // Wallpaper mode — hide the chrome so the live 3D scene fills the screen.
   const [chrome, setChrome] = useState(true)
 
-  // Press "W" to toggle wallpaper view (Escape restores the interface).
+  // Press "H" to toggle wallpaper view (Escape restores the interface).
+  //
+  // This used to be "W", which now drives the camera forward — a key cannot
+  // both hide the interface and travel north.
   useEffect(() => {
     const isTyping = (t) =>
       t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
     const onKey = (e) => {
       if (isTyping(e.target)) return
-      if (e.key === 'w' || e.key === 'W') setChrome(c => !c)
+      if (e.key === 'h' || e.key === 'H') setChrome(c => !c)
       else if (e.key === 'Escape') setChrome(true)
     }
     window.addEventListener('keydown', onKey)
@@ -134,7 +137,7 @@ export default function HUD({
             <span>hold</span>
             <kbd>K</kbd>
             <span>for keys ·</span>
-            <kbd>W</kbd>
+            <kbd>H</kbd>
             <span>to hide</span>
           </div>
         </section>

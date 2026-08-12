@@ -9,8 +9,8 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
 | **2** | the graph replaces the fixed N/E/S/W arms | ✅ done |
 | **3a** | tile loader — radius load/evict, rebasing, `nearGraph` | ✅ done |
 | **3b** | per-tile render lifecycle, disposal, camera drives the world | ✅ done |
-| **3c** | LOD bands, budgeted by tile content | ❌ not started |
-| **3d** | travelling camera + camera-scoped sim | 🟡 mostly done — no user movement yet |
+| **3c** | LOD bands, budgeted by tile content | ❌ not started — **next**, and now measurable |
+| **3d** | travelling camera + camera-scoped sim | ✅ done — WASD/arrows travel, touch pans, tiles follow |
 | **3e** | city-scale live traffic via TomTom flow tiles | ❌ not started |
 | **4** | de-hardcode the set pieces (BRTS still declared in `config.js`) | 🟡 partial |
 
@@ -33,11 +33,30 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
   so far (~140 ms at a 1 km view) is a synthetic extrapolation in which
   clustering and arm-walking did no work, so the truth is worse by an unknown
   margin. `NEAR_RADIUS` (500 m) depends on the real number.
-- **User movement** — arrow keys/WASD to pan, touch drag and pinch. 877 tiles
-  of Ahmedabad are committed and nothing can reach them; the streaming is
-  invisible until something travels. Belongs with 3d, before 3c, because
-  driving across the city is what makes the LOD problem measurable rather than
-  inferred.
+- **3c, LOD bands budgeted by tile content.** Now the next thing to do, and for
+  the first time it can be measured rather than inferred: hold Shift+W from
+  Vakil Bridge and you cross a tile every couple of seconds, so the tiles with
+  2,167 buildings in them arrive at a rate that shows what the budget has to
+  be. Before movement existed there was no way to meet one.
+- **Make the anchor follow the camera.** Travelling now works, but the network
+  — flyover, lamps, traffic, HUD title — stays pinned to wherever the scene
+  opened, so travel far enough and the sim is kilometres behind you. See the
+  same entry in `streaming-plan.md`: it changes what the twin is a twin OF, so
+  it is a design decision, not a patch.
+
+## Done since the table was written
+
+- **User movement.** `src/sim/travel.js` holds the policy — key map, the
+  ground-plane basis, speed as a multiple of the orbit distance, and the
+  per-frame cap that stops a backgrounded tab teleporting the camera across
+  Ahmedabad. `src/components/Travel.jsx` is the ~50 lines of listener and
+  frame callback around it. `travel.test.js` covers the arithmetic (18 tests),
+  which is the only part that can be tested without a GPU.
+
+  Two knock-on changes: the wallpaper toggle moved from **W** to **H**, since
+  W now travels north; and `CameraRig` pans in the ground plane
+  (`screenSpacePanning={false}`) rather than along the screen's up vector,
+  which used to lift the view off the ground as you dragged.
 
 ## Numbers from the real bake
 
