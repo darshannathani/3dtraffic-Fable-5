@@ -30,10 +30,15 @@ export const JUNCTION = {
 // ── Corridors the map does not tell us about ────────────────────────
 //
 // The Janmarg BRTS corridor down the middle of Ambli Bopal Road is real, but
-// nothing in the baked OSM data marks it — no `busway` class, no bus lane
-// tags on the arm. Until a bake carries that, it is declared here by the
-// bearing of the arm it runs along, so the route builder can find the arm
-// through the graph rather than assuming arm index 1.
+// the committed bake does not mark it: those ways carry no `busway` class and
+// no bus-lane tags. So it is declared here by the BEARING of the arm it runs
+// along, and `createNetwork` finds that arm through the graph.
+//
+// This is a FALLBACK, not the rule. `scripts/build-osm.mjs` carries the busway
+// tags now (see `isTransitWay`), and a bake that has them wins over whatever is
+// written here — one re-bake and this stops being consulted. What it is still
+// good for is switching a corridor OFF: `null` means "this junction has none"
+// and beats even a tagged busway.
 export const CORRIDORS = {
   transitBearing: 90,   // set to null for a junction with no transit corridor
 }

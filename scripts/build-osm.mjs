@@ -121,6 +121,35 @@ const MPD_LAT = 111_320
 const mpdLon = lat => 111_320 * Math.cos((lat * Math.PI) / 180)
 const r1 = v => Math.round(v * 10) / 10
 
+/**
+ * Whether a way carries a segregated public-transport corridor.
+ *
+ * The scene draws a busway down the median of the arm that has one, and puts
+ * buses on it — and until now WHICH arm that was came from a bearing declared
+ * in `src/config.js`, because nothing in the bake said. So the twin asserted a
+ * BRTS corridor on whatever arm pointed east, at any junction, whether or not
+ * one is there.
+ *
+ * OSM spells a busway several ways and mappers use all of them, so all of them
+ * are accepted. A corridor in the median of an ordinary road (`busway=lane`,
+ * `lanes:psv=2`) is tagged on the carriageway itself; Janmarg's segregated
+ * stretches are more often a `highway=busway` way of their own alongside it.
+ * Either is a corridor as far as the scene is concerned, and the graph welds
+ * the second onto the arm it runs along.
+ */
+function isTransitWay(t) {
+  if (t.highway === 'busway' || t.highway === 'bus_guideway') return true
+  if (t.bus === 'designated' || t.psv === 'designated') return true
+  if (parseInt(t['lanes:psv'], 10) > 0 || parseInt(t['lanes:bus'], 10) > 0) return true
+  for (const [k, v] of Object.entries(t)) {
+    // busway=lane, busway:left=lane, busway:both=opposite_lane, …
+    if ((k === 'busway' || k.startsWith('busway:')) && v && v !== 'no') return true
+    // bus:lanes=designated|yes|yes, psv:lanes=…
+    if ((k === 'bus:lanes' || k === 'psv:lanes') && /designated/.test(v)) return true
+  }
+  return false
+}
+
 function heightOf(tags) {
   const h = parseFloat(tags.height)
   if (h > 0) return h
@@ -261,6 +290,7 @@ function roadRecord(raw, project) {
   if (layer) rec.layer = layer
   const lanes = parseInt(t.lanes, 10)
   if (lanes > 0) rec.lanes = lanes
+  if (isTransitWay(t)) rec.transit = true
   return rec
 }
 

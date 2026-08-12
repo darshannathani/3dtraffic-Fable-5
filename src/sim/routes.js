@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { defaultNetwork } from './network.js'
-import { CORRIDORS } from '../config.js'
 
 /**
  * Driveable lanes, built from the junction the graph found.
@@ -17,8 +16,8 @@ import { CORRIDORS } from '../config.js'
  *
  * - A flyover, where one exists, carries through traffic that never stops;
  *   service lanes run at grade on both sides of the piers.
- * - A declared transit corridor (config.js CORRIDORS) puts buses in the
- *   median of its arm and pushes general traffic outboard.
+ * - A transit corridor, where the network found one, puts buses in the median
+ *   of its arm and pushes general traffic outboard.
  *
  * All routes are arc-length sampled at ~1 m into flat arrays (x,y,z + heading)
  * so the per-frame lookup stays cheap. India = left-hand traffic throughout.
@@ -185,10 +184,14 @@ export function buildRoutes(net = defaultNetwork) {
   const S = net.armIndexByBearing(180)
   const W = net.armIndexByBearing(270)
 
-  /** The arm carrying a declared transit corridor, if any. */
-  const transitArm = CORRIDORS.transitBearing == null
-    ? -1
-    : net.armIndexByBearing(CORRIDORS.transitBearing)
+  /**
+   * The arm carrying a transit corridor, if any — resolved by the network from
+   * the map's own busway tags, falling back to the bearing declared in
+   * `config.js`. Asking the network rather than reading the config here is what
+   * keeps the busway the buses drive on and the busway the renderer paints the
+   * same piece of road.
+   */
+  const transitArm = net.transitIndex
 
   const routes = []
   const add = (pts, opts) => {
@@ -283,8 +286,8 @@ export function buildRoutes(net = defaultNetwork) {
   }
 
   // ── transit corridor: buses in the median of its arm ──
-  // Declared in config.js by bearing, because nothing in the baked OSM data
-  // marks the Janmarg busway. The arm it lands on comes from the graph.
+  // Which arm that is comes from `net.transitIndex` — the map's busway tags
+  // where the bake carries them, the bearing declared in config.js otherwise.
   if (transitArm >= 0 && tLen > 40) {
     addIf([transitArm, S], [...armLane(net, transitArm, 2.4, tLen, 28), ...afterJunction(JC, nb2, 26)],
       { entryArm: transitArm, atGrade: true, weight: 6, types: [3] })

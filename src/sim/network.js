@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import osm from '../data/osm.json' with { type: 'json' }
+import { CORRIDORS } from '../config.js'
 import { buildGraph, bearingOf, levelOf, rankOf } from './graph.js'
 
 /**
@@ -202,6 +203,7 @@ export function createNetwork(source = {}, {
   searchRadius = 150,
   workR = WORK_R,
   required = false,
+  transitBearing = CORRIDORS.transitBearing,
 } = {}) {
   const roads = source.roads ?? source.features?.roads ?? []
   const signals = source.signals ?? source.features?.signals ?? []
@@ -242,6 +244,7 @@ export function createNetwork(source = {}, {
       lanes: arm.lanes ?? null,
       dual: !!arm.dual,
       oneway: !!arm.oneway,
+      transit: !!arm.transit,
       length: plLength(pts),
       angle: Math.atan2(tip[1] - pts[0][1], tip[0] - pts[0][0]),
       bearing: bearingOf(pts[0], tip),
@@ -268,6 +271,61 @@ export function createNetwork(source = {}, {
     }
     return best
   }
+
+  // ── the transit corridor ────────────────────────────────────────────
+
+  /**
+   * The arm carrying a segregated public-transport corridor, or -1.
+   *
+   * Both the sim (buses in the median, general traffic pushed outboard) and the
+   * renderer (the busway ribbon, the Janmarg station) need to agree on this,
+   * and until now they did not: `routes.js` read a bearing declared in
+   * `config.js` while `roadworks.js` simply drew a BRTS corridor on whatever
+   * arm pointed east. Set `transitBearing: null` and the buses moved but the
+   * busway stayed painted on the road. This is the one answer both ask for.
+   *
+   * It is resolved from the DATA first and from the declaration second:
+   *
+   * 1. An arm the bake marked as carrying a busway — the tags are in
+   *    `isTransitWay()` in `scripts/build-osm.mjs`.
+   * 2. A transit-marked EDGE running near the junction, matched to the arm it
+   *    points along. Janmarg's segregated stretches are often mapped as a
+   *    `highway=busway` way of their own beside the carriageway, which is a
+   *    separate arm the bearing merge will not fold in — so ask the graph
+   *    where the busway is, then ask which arm goes that way.
+   * 3. Failing both, the bearing declared in `config.js` — which is all there
+   *    was before, and is still needed for the committed bake, whose ways
+   *    predate the tags above.
+   *
+   * A declaration of `null` means "this junction has no corridor" and is
+   * honoured over the data, so it can be used to switch one off.
+   */
+  const transitArm = (() => {
+    if (transitBearing == null) return null
+
+    const tagged = arms.filter(a => a.transit)
+    if (tagged.length) {
+      // the longest, so a stub of busway does not outvote the corridor
+      return tagged.reduce((a, b) => (b.length > a.length ? b : a))
+    }
+
+    let best = null
+    let bestLen = 0
+    for (const e of graph.edges) {
+      if (!e.transit || e.pts.length < 2) continue
+      // it has to be AT this junction, not merely in the working radius
+      const near = e.pts.reduce((m, p) => Math.min(m, fromJC(p)), Infinity)
+      if (near > 60) continue
+      if (e.length <= bestLen) continue
+      // bearing from the junction towards the far end of the busway
+      const far = e.pts.reduce((m, p) => (fromJC(p) > fromJC(m) ? p : m), e.pts[0])
+      const arm = armByBearing(bearingOf([fx, fz], far))
+      if (!arm) continue
+      best = arm
+      bestLen = e.length
+    }
+    return best ?? armByBearing(transitBearing)
+  })()
 
   // ── the elevated through route ──────────────────────────────────────
 
@@ -338,6 +396,17 @@ export function createNetwork(source = {}, {
     armCount: arms.length,
     hasBridge,
 
+    /**
+     * The arm carrying a transit corridor, and its index — or null / -1 when
+     * this junction has none. Ask this rather than assuming a bearing: it is
+     * what makes the busway the sim drives on and the busway the renderer
+     * paints the same piece of road.
+     */
+    transitArm,
+    transitIndex: transitArm?.index ?? -1,
+    /** Whether the corridor came off the map rather than out of `config.js`. */
+    transitFromData: !!transitArm?.transit,
+
     /** Arm centreline as a curve, running OUTWARD from JC. */
     armCurve(i) {
       const a = armOf(i)
@@ -399,6 +468,7 @@ export const junction = defaultNetwork.junction
 export const arms = defaultNetwork.arms
 export const armCount = defaultNetwork.armCount
 export const hasBridge = defaultNetwork.hasBridge
+export const transitIndex = defaultNetwork.transitIndex
 
 export const armCurve = i => defaultNetwork.armCurve(i)
 export const armPoints = i => defaultNetwork.armPoints(i)

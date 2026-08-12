@@ -14,13 +14,13 @@ more. What is left is at the bottom, under "Still outstanding".
 | `src/sim/graph.js` | `buildGraph({roads, signals})` → welded nodes, edges, n-arm junctions |
 | `src/sim/tiles.js` | `openWorld()`, `ensure()`, `rebase()`, `features`, `graph`, `nearGraph()`, `chunks`, `chunkFeatures()` |
 | `src/sim/buildings.js` | `createBuildingIndex(features, {keepR, extra})`, `createChunkIndex(features, {streaming})`, `regionIndex()` |
-| `src/sim/network.js` | `createNetwork(source, {focus, workR})` → `{junction, arms, spCenterline, deckProfile, …}` |
+| `src/sim/network.js` | `createNetwork(source, {focus, workR, transitBearing})` → `{junction, arms, spCenterline, deckProfile, transitIndex, …}` |
 | `src/render/lod.js` | `lodPlan(chunks, {focus, budget, previous})`, `detailFor(level)` — how much detail each chunk is worth, tested |
 | `src/render/tileLayer.js` | `createTileLayer()`, `createLayerSet(build)` — owns geometry, disposes it |
 | `src/render/useChunkLayers.js` | `useChunkLayers(build)` — one layer per resident chunk, kept in step |
 | `src/render/scatter.js` | `chunkRandom(key)`, `scatterInBounds(bounds, …)`, `inBounds()` |
 | `src/render/planting.js` | `networkGreenery(net)`, `networkLamps(net)` — pure placement, tested |
-| `src/render/roadworks.js` | `roadPlan(net)`, `walk()`, `itemsIn()`, `ribbonRuns()` — pure placement, tested |
+| `src/render/roadworks.js` | `roadPlan(net)`, `crossSection()`, `walk()`, `itemsIn()`, `ribbonRuns()` — pure placement, tested |
 | `src/sim/follow.js` | `follow(world, x, z, r)` — the ensure/rebase policy, tested |
 | `src/sim/travel.js` | `PAN_KEYS`, `groundBasis()`, `travelStep()` — how a held key moves the view, tested |
 | `src/sim/routes.js` | `buildRoutes(net)` — driveable lanes for whichever junction |
@@ -312,6 +312,29 @@ the only way to tell a real geometry change from moved traffic. Mask the HUD,
 then read WHERE the differences are — clustered on vehicles is fine, a
 systematic line along a tile boundary is a seam.
 
+8. ~~**The set pieces, off the compass**~~ — **done**. The bespoke
+   cross-sections were addressed by BEARING and sized by PHOTOGRAPH: the arm
+   nearest 90° got Ambli Bopal Road's full section — busway, kerbs, dashes,
+   pavements, Janmarg station — at five fixed offsets, and the arm nearest 270°
+   got a plain strip, at whatever junction the scene opened on.
+
+   Two decisions in the fix:
+
+   - **A corridor is one fact, asked of the network.** `net.transitIndex`
+     resolves it from the map's own busway tags where the bake carries them and
+     from `config.js`'s declared bearing otherwise, so the busway the sim drives
+     buses on and the busway the renderer paints are the same piece of road.
+     They were not: `roadworks.js` never read the declaration at all, so
+     `transitBearing: null` moved the buses and left the paint. Where there is
+     no corridor there is now no ribbon and no station.
+   - **One width decides the section.** `crossSection(carriageHalf, {transit})`
+     places the kerb, the lane divider, the edge line and the footway relative
+     to the arm's own half-width; a median corridor shifts them all outboard by
+     its own half-width. Five constants that can drift apart became one that
+     cannot, which is the lesson the street lights already paid for. It costs a
+     metre a side on Ambli Bopal Road, where OSM has no `lanes` tag to derive
+     from — see `docs/dev-table.md` for that trade.
+
 ## Traps already hit, worth not repeating
 
 - **Shared resources.** Disposing a material one tile borrowed blanks every
@@ -355,6 +378,13 @@ systematic line along a tile boundary is a seam.
   Per tile it is fine; over a whole city it is not. Keep it per tile — and
   build it once per chunk, via `useWorld().chunkIndex(key)`, not once per
   component.
+- **Two modules answering the same question is worse than either answer.** The
+  transit corridor was declared by bearing in `config.js`, read by `routes.js`,
+  and quietly ignored by `roadworks.js`, which used its own rule (the east arm).
+  Both were defensible on their own; together they meant the scene could paint a
+  busway no bus was ever routed onto. If a fact shapes both the sim and the
+  render, put it on the network and make both ask — `net.transitIndex` is that,
+  and `net.hasBridge` was the precedent.
 - **Constants measured off a photograph drift, and fail silently.** The street
   lights' lateral offsets were taken from the real cross-section, and stopped
   being true the moment the arms became as wide as the graph says they are:

@@ -124,6 +124,64 @@ test('an explicit lanes tag beats the class estimate', () => {
   assert.equal(armLanes({ cls: 'residential', lanes: 6, dual: false }), 6)
 })
 
+// ── the transit corridor ──────────────────────────────────────────────
+//
+// The busway used to be answered twice and differently: `routes.js` asked
+// `config.js` for a bearing, `roadworks.js` assumed the arm pointing east. The
+// network answers it once now, from the map where the map says and from the
+// declaration otherwise, and these guard that both halves of that hold.
+
+/** The bundled region with a busway tagged on every way of a named road. */
+const withBusway = (name) => ({
+  roads: osm.roads.map(r => (r.name === name ? { ...r, transit: true } : r)),
+  signals: osm.signals,
+})
+
+test('the declared corridor lands on a real arm of the junction', () => {
+  const i = defaultNetwork.transitIndex
+  assert.ok(i >= 0, 'no transit arm resolved for the bundled region')
+  assert.equal(defaultNetwork.transitArm.index, i)
+  assert.ok(arms.some(a => a.index === i), 'the transit arm is not one of the arms')
+})
+
+test('the declared corridor is the arm at the declared bearing', () => {
+  // config.js declares 90° for Vakil, and nothing in the committed bake is
+  // tagged, so the declaration is what must answer.
+  const net = createNetwork(osm, { transitBearing: 90 })
+  assert.equal(net.transitIndex, net.armIndexByBearing(90))
+  assert.equal(net.transitFromData, false, 'claimed to come off a map that says nothing')
+})
+
+test('a null declaration means no corridor, not a default one', () => {
+  const net = createNetwork(osm, { transitBearing: null })
+  assert.equal(net.transitIndex, -1)
+  assert.equal(net.transitArm, null)
+})
+
+test('a busway in the map beats the bearing in the config', () => {
+  // SP Ring Road runs north-south, so a busway tagged on it must move the
+  // corridor off the arm the config declares at 90°.
+  const net = createNetwork(withBusway('Sardar Patel Ring Road'), { transitBearing: 90 })
+  assert.ok(net.transitIndex >= 0, 'a tagged busway resolved to no arm')
+  assert.equal(net.transitFromData, true, 'a tagged busway did not read as data')
+  assert.notEqual(net.transitIndex, net.armIndexByBearing(90))
+  const bearing = net.armBearing(net.transitIndex)
+  const offAxis = Math.min(bearing, Math.abs(bearing - 180), Math.abs(bearing - 360))
+  assert.ok(offAxis < 30, `the busway arm points ${bearing.toFixed(0)}°, not along the ring road`)
+})
+
+test('a tagged corridor on the arm the config names agrees with it', () => {
+  const net = createNetwork(withBusway('Ambli Bopal Road'), { transitBearing: 90 })
+  assert.equal(net.transitIndex, net.armIndexByBearing(90))
+  assert.equal(net.transitFromData, true)
+})
+
+test('switching the corridor off beats even a tagged busway', () => {
+  // `null` is the way to say "this junction has none", so it has to win.
+  const net = createNetwork(withBusway('Ambli Bopal Road'), { transitBearing: null })
+  assert.equal(net.transitIndex, -1)
+})
+
 // ── the through axis ──────────────────────────────────────────────────
 
 test('the through axis spans the scene', () => {

@@ -206,6 +206,7 @@ function edgeAttrs(road) {
     tunnel: !!road.tunnel,
     layer: road.layer ?? 0,
     lanes: road.lanes ?? null,
+    transit: !!road.transit,
   }
 }
 
@@ -324,6 +325,10 @@ function mergeThrough(edges, nodes) {
     p.length = polylineLength(p.pts)
     p.bridge = p.bridge || q.bridge
     p.lanes = p.lanes ?? q.lanes
+    // Mappers tag a bus corridor on the stretch they surveyed and not on the
+    // next one, so a welded way keeps the claim rather than losing it to the
+    // fragment that was silent.
+    p.transit = p.transit || q.transit
     dead.add(q.id)
 
     // keep the incidence lists usable for later nodes
@@ -366,6 +371,11 @@ function armOf(edge, node, nodes) {
     name: edge.name,
     bridge: edge.bridge,
     oneway: edge.oneway,
+    // The bake carries a `lanes` tag where OSM has one, and an arm dropping it
+    // sent every consumer back to the road class's default — so a tagged
+    // six-lane arterial was as wide as an untagged two-lane one.
+    lanes: edge.lanes ?? null,
+    transit: !!edge.transit,
     angle: angleOf(from, tip),
     bearing: bearingOf(from, tip),
   }
@@ -511,6 +521,11 @@ function mergeArms(arms, centre, mergeDeg) {
     twin.carriageways.push(arm.pts)
     twin.length = Math.max(twin.length, arm.length)
     twin.name = twin.name ?? arm.name
+    // One carriageway of a dual carrying the busway makes the arm a transit arm
+    twin.transit = twin.transit || arm.transit
+    // Lanes are PER CARRIAGEWAY; `dual` is what doubles them downstream, so
+    // take the wider carriageway rather than the sum.
+    twin.lanes = Math.max(twin.lanes ?? 0, arm.lanes ?? 0) || null
     // the merged arm is only as small as its biggest road
     if (rankOf(arm.cls) > rankOf(twin.cls)) twin.cls = arm.cls
   }

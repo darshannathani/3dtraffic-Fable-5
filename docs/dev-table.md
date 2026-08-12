@@ -12,7 +12,7 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
 | **3c** | LOD bands, budgeted by tile content | ✅ done — `render/lod.js`, three levels, budget in footprints |
 | **3d** | travelling camera + camera-scoped sim | ✅ done — WASD/arrows travel, touch pans, tiles follow |
 | **3e** | city-scale live traffic via TomTom flow tiles | ✅ done — `sim/flow.js`, `sim/mvt.js`, `hooks/useCityFlow.js` |
-| **4** | de-hardcode the set pieces (BRTS still declared in `config.js`) | 🟡 partial |
+| **4** | de-hardcode the set pieces | ✅ done — one corridor, resolved from the map; the cross-section derived from the arm |
 
 ## Open bugs
 
@@ -44,6 +44,59 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
   it is a design decision, not a patch.
 
 ## Done since the table was written
+
+- **4, the set pieces stop being about the compass.** Two things were hard-coded
+  in a way that only ever described Vakil Bridge, and they disagreed with each
+  other:
+
+  - **The transit corridor was answered twice.** `routes.js` put buses on the
+    arm at the bearing `config.js` declared; `roadworks.js` painted a busway and
+    stood a Janmarg station on whatever arm pointed EAST, at any junction, with
+    no reference to the declaration at all. Set `transitBearing: null` and the
+    buses moved off but the busway stayed painted on the road.
+
+    `net.transitIndex` is the one answer both ask for now, resolved from the
+    DATA first: an arm the bake marked as carrying a busway, else a
+    transit-marked edge at the junction matched to the arm it runs along (a
+    segregated Janmarg stretch is usually a `highway=busway` way of its own,
+    which the bearing merge will not fold into the carriageway — so ask the
+    graph where the busway is, then ask which arm goes that way), else the
+    declared bearing. `null` still means "this junction has none" and wins over
+    both, so it is a real off switch.
+
+    `scripts/build-osm.mjs` now carries the tags that make step one possible —
+    `highway=busway`, `busway=*`, `bus:lanes`, `lanes:psv`, `bus=designated`
+    and the rest, in `isTransitWay()` — and the graph welds and merges the flag
+    the way it already did `bridge`. **The committed bake predates these tags**,
+    so on the data in the repo the declaration is still what answers; the data
+    path is covered by tests that tag the region synthetically.
+
+  - **The cross-section was five constants off a photograph.** `AMBLI_HALF
+    12.5`, `KERB_OFF 5.5`, `LANE_OFF 9.25`, `EDGE_OFF 12.1`, `PAVE_OFF 14.4` —
+    five numbers that agreed with each other only by coincidence, applied to the
+    east arm whatever width the graph said it was. That is exactly the trap the
+    street lights fell into, and it fails the same silent way: a wider arm gets
+    its pavement inside its own carriageway and nothing throws.
+
+    `crossSection(carriageHalf, {transit})` derives all of it from ONE number —
+    the arm's own half-width — and a median corridor shifts the whole section
+    outboard rather than eating into the running lanes. The zebra is as wide as
+    the road it crosses instead of a literal 22 m, and the station is placed
+    along its arm rather than at a fixed 88 m.
+
+    **This narrows Ambli Bopal Road by 1 m per side** (23 m wide, not 25 m):
+    OSM has no `lanes` tag on it here — only 3 of 232 ways in the region carry
+    one — so the derivation gets 2 lanes per carriageway from the road class
+    where the photograph saw a little more tarmac. That is the trade, and it is
+    the same one the lamps made: correct at every junction rather than correct
+    at one, with the pieces guaranteed to move together.
+
+  Two smaller things fell out of it. Arms were **dropping the `lanes` tag**
+  entirely — `armFrom()` never copied it — so even a tagged six-lane arterial
+  was as wide as the class default; it is carried now (no change at Vakil, where
+  nothing is tagged). And **every cross arm is drawn**, not just the two nearest
+  90° and 270°: a junction with three cross streets used to leave the third as
+  bare ground. 16 new tests.
 
 - **3e, live traffic by tile rather than by point.** The twin used to ask
   TomTom's Flow Segment Data endpoint about one point per arm, projected from

@@ -25,16 +25,55 @@ export const SVC_SB = 15.5   // southbound service road (east side)
 export const SVC_NB = -25.7  // northbound service road (west side)
 export const SVC_HALF = 5.5
 
-// Ambli Rd cross-section (photo-derived proportions, centred on the real curve)
-export const AMBLI_HALF = 12.5
+/** Half-width of a segregated busway in the median of an arm. */
 export const BRTS_HALF = 3.5
-const KERB_OFF = 5.5
-const LANE_OFF = 9.25
-const EDGE_OFF = 12.1
-const PAVE_OFF = 14.4
 
-/** Where the BRTS station sits along the Ambli arm, in metres from JC. */
-export const STATION_AT = 88
+/**
+ * The cross-section of a detailed arm, derived from how wide the arm is.
+ *
+ * These were four independent constants — `AMBLI_HALF = 12.5`, `KERB_OFF =
+ * 5.5`, `LANE_OFF = 9.25`, `EDGE_OFF = 12.1`, `PAVE_OFF = 14.4` — measured off
+ * a photograph of Ambli Bopal Road and then applied to whatever arm pointed
+ * east, at any junction. That is the trap the street lights already fell into
+ * and it fails the same silent way: four numbers that only agree with each
+ * other by coincidence, so a wider arm gets its pavement inside its own
+ * carriageway and nothing throws.
+ *
+ * One number decides now — the running carriageway's half-width, off the arm's
+ * lane count — and everything else is placed RELATIVE to it, so the section
+ * stays coherent at any width:
+ *
+ *      ├─ median ─┼──── carriageway c ────┤
+ *      busway     kerb    lanes    edge   pave
+ *
+ * A median corridor shifts the whole section outboard by its own half-width
+ * rather than eating into the running lanes, which is what a segregated busway
+ * physically does to a road.
+ */
+export function crossSection(carriageHalf, { transit = false } = {}) {
+  const median = transit ? BRTS_HALF : 0
+  const c = Math.max(4, carriageHalf)
+  return {
+    /** Half-width of the paved surface, median included. */
+    half: median + c,
+    /** The median half-width, 0 with no corridor — the busway ribbon's width. */
+    median,
+    /** Kerb line, just outboard of the median (or of the centreline). */
+    kerb: median + 2.0,
+    /** Lane divider, one lane in from the edge. Absent on a single-lane side. */
+    lane: c > 6.5 ? median + c - 3.25 : null,
+    /** The solid edge line, at the kerb. */
+    edge: median + c - 0.4,
+    /** Footway centre, outside the kerb. */
+    pave: median + c + 1.9,
+  }
+}
+
+/**
+ * Where a transit station sits along its arm, in metres from JC — far enough
+ * out to clear the junction box and the zebra, and short of the arm's end.
+ */
+export const stationAt = (armLen) => Math.min(88, Math.max(40, armLen * 0.55))
 
 /**
  * The rest of the mapped street grid — the lanes behind the complexes, Gala
@@ -138,12 +177,44 @@ export function roadPlan(net) {
 
   const sp = net.spCenterline()
   const spLen = sp.getLength()
-  // arms resolved by bearing, not by fixed index (see sim/network.js)
-  const W = net.armIndexByBearing(270)
-  const eArm = net.armCurve(net.armIndexByBearing(90))
-  const wArm = net.armCurve(W)
+
+  /**
+   * Which arm gets the detailed cross-section, and which get the plain one.
+   *
+   * This used to be the compass: the arm nearest 90° got Ambli Bopal Road's
+   * full section — busway, kerbs, dashes, pavements, Janmarg station — and the
+   * arm nearest 270° got a plain strip, at ANY junction the scene opened on.
+   * Two things were wrong with that. A junction whose main cross street runs
+   * north-east got no detailed arm at all, and the busway was painted on the
+   * east arm whether or not a corridor was there — while `routes.js` put the
+   * buses wherever `config.js` declared, so at `transitBearing: null` the twin
+   * drew a BRTS corridor with no bus on it.
+   *
+   * The cross arms are those the through axis does not use. Of them, the
+   * DETAILED one is the arm carrying the transit corridor if there is one — the
+   * corridor is the reason that arm has a bespoke section — and otherwise the
+   * biggest, longest cross arm, which is what "the main cross street" means
+   * when nothing declares one.
+   */
+  const axis = new Set([net.armIndexByBearing(0), net.armIndexByBearing(180)]
+    .filter(i => i >= 0))
+  const crossArms = net.arms.filter(a => !axis.has(a.index))
+
+  const mainIndex = (() => {
+    if (net.transitIndex >= 0 && !axis.has(net.transitIndex)) return net.transitIndex
+    const best = [...crossArms].sort((a, b) => b.rank - a.rank || b.length - a.length)[0]
+    return best?.index ?? -1
+  })()
+
+  const main = net.arms.find(a => a.index === mainIndex) ?? null
+  const hasTransit = mainIndex >= 0 && net.transitIndex === mainIndex
+  const xs = crossSection(net.armHalfWidth(mainIndex), { transit: hasTransit })
+
+  const eArm = mainIndex >= 0 ? net.armCurve(mainIndex) : null
   const eLen = eArm ? eArm.getLength() : 0
-  const wLen = wArm ? wArm.getLength() : 0
+
+  /** The remaining cross arms — the plain strips. */
+  const minorArms = crossArms.filter(a => a.index !== mainIndex)
 
   // ── the elevated structure ──
   const deck = walk(sp, 7, { elevated: true, net })
@@ -170,38 +241,63 @@ export function roadPlan(net) {
     }
   }
 
-  // ── Ambli Rd (east arm), swept along its real centreline ──
+  // ── the main cross arm, swept along its real centreline ──
+  //
+  // Every offset below comes from `xs`, the one cross-section derived above,
+  // so widening the arm moves the kerb, the dashes, the edge line and the
+  // pavement together. They used to be four constants that could — and did —
+  // disagree about where the road ended.
   const ambli = eArm ? walk(eArm, 4, { to: eLen }) : []
-  const brts = eArm ? walk(eArm, 4, { from: 26, to: eLen }) : []
+  // The busway exists only where a corridor does. No corridor, no ribbon.
+  const brts = eArm && hasTransit ? walk(eArm, 4, { from: 26, to: eLen }) : []
 
   const kerbs = []
   const ambliDashes = []
   const ambliEdges = []
   const pavements = []
   if (eArm) {
-    for (const off of [-KERB_OFF, KERB_OFF]) {
+    for (const off of [-xs.kerb, xs.kerb]) {
       kerbs.push(...alongCurve(eArm, off, 4.2, { from: 26, to: eLen, y: 0 }))
     }
-    for (const off of [-LANE_OFF, LANE_OFF]) {
-      ambliDashes.push(...alongCurve(eArm, off, 8, { from: 34, to: eLen }).map(it => ({ ...it, sz: 2.4 })))
+    if (xs.lane != null) {
+      for (const off of [-xs.lane, xs.lane]) {
+        ambliDashes.push(...alongCurve(eArm, off, 8, { from: 34, to: eLen }).map(it => ({ ...it, sz: 2.4 })))
+      }
     }
-    for (const off of [-EDGE_OFF, EDGE_OFF]) {
+    for (const off of [-xs.edge, xs.edge]) {
       ambliEdges.push(...alongCurve(eArm, off, 4, { from: 24, to: eLen }).map(it => ({ ...it, sz: 4.1 })))
     }
-    for (const off of [-PAVE_OFF, PAVE_OFF]) {
+    for (const off of [-xs.pave, xs.pave]) {
       pavements.push(...alongCurve(eArm, off, 6, { from: 22, to: eLen, y: 0 }))
     }
   }
 
-  // ── the thin west lane between the complexes ──
-  // Width from the arm's own road class — this used to be a fixed 3.5 m "thin
-  // lane", which stopped being true the moment the graph identified the west
-  // arm as Ambli Bopal Road carrying on rather than a side lane.
-  const west = wArm ? walk(wArm, 4, { to: wLen }) : []
-  const westHalf = wArm ? net.armHalfWidth(W) : 0
-  const westDashes = wArm ? alongCurve(wArm, 0, 3.2, { from: 18, to: wLen }) : []
+  // ── the remaining cross arms, as plain strips ──
+  //
+  // This was "the thin west lane between the complexes": one arm, found at
+  // 270°. A junction with three cross streets drew two of them and left the
+  // third as bare ground. Each is swept at its OWN half-width, off its own lane
+  // count — the fixed 3.5 m "thin lane" stopped being true the moment the graph
+  // identified that arm as Ambli Bopal Road carrying on.
+  const minor = []
+  for (const a of minorArms) {
+    const curve = net.armCurve(a.index)
+    if (!curve) continue
+    const len = curve.getLength()
+    if (len < 20) continue
+    minor.push({
+      index: a.index,
+      samples: walk(curve, 4, { to: len }),
+      half: net.armHalfWidth(a.index),
+      dashes: alongCurve(curve, 0, 3.2, { from: 18, to: len }),
+    })
+  }
 
   // ── zebra crossings across each at-grade approach ──
+  //
+  // As wide as the road it crosses, rather than the 22 m and 6 m that happened
+  // to suit Ambli and the west lane. A crossing that stops short of the kerb is
+  // the same silent failure as a pavement inside the carriageway.
   const zebra = []
   const addZebra = (curve, at, width) => {
     if (!curve) return
@@ -216,14 +312,19 @@ export function roadPlan(net) {
       })
     }
   }
-  addZebra(eArm, 26, 22)
-  addZebra(wArm, 20, 6)
+  addZebra(eArm, 26, xs.half * 1.76)
+  for (const m of minor) addZebra(net.armCurve(m.index), 20, m.half * 1.28)
 
-  // ── BRTS station platform + red roof (Janmarg style) ──
+  // ── transit station platform + red roof (Janmarg style) ──
+  // Only where a corridor was found: a station is the corridor's furniture, and
+  // one standing over an ordinary carriageway is a building in the road.
   const platform = []
   const roof = []
   const columns = []
-  const [st] = eArm ? walk(eArm, 1, { from: STATION_AT, to: STATION_AT + 0.01 }) : []
+  const stationAtM = stationAt(eLen)
+  const [st] = eArm && hasTransit
+    ? walk(eArm, 1, { from: stationAtM, to: stationAtM + 0.01 })
+    : []
   if (st) {
     const at = () => ({ p: new THREE.Vector3(st.p.x, 0, st.p.z), ry: st.ry, sy: 1 })
     platform.push(at())
@@ -240,8 +341,14 @@ export function roadPlan(net) {
     spLen,
     deck, wear, piers, caps,
     service, serviceDashes,
+    /** The main cross arm's section. `xs` carries the widths to draw it at. */
     ambli, brts, kerbs, ambliDashes, ambliEdges, pavements,
-    west, westHalf, westDashes,
+    xs,
+    mainIndex,
+    hasTransit,
+    mainName: main?.name ?? null,
+    /** The other cross arms, each with its own half-width. */
+    minor,
     zebra,
     platform, roof, columns,
   }

@@ -5,7 +5,7 @@ import { DECK_HALF, clipToRadius, plLength, resample } from '../sim/network.js'
 import { useWorld } from '../hooks/useWorld.jsx'
 import { useChunkLayers } from '../render/useChunkLayers.js'
 import {
-  AMBLI_HALF, BRTS_HALF, MINOR_HALF, RENDERED_RE, SVC_HALF, SVC_NB, SVC_SB,
+  MINOR_HALF, RENDERED_RE, SVC_HALF, SVC_NB, SVC_SB,
   itemsIn, ribbonRuns, roadPlan,
 } from '../render/roadworks.js'
 
@@ -297,12 +297,16 @@ export default function Roads({ env }) {
       addRibbon(layer, plan.service, mat.service, bounds, { halfWidth: SVC_HALF, offset, y: 0.02 })
     }
 
-    // ── Ambli Rd ──
-    addRibbon(layer, plan.ambli, mat.ambli, bounds, { halfWidth: AMBLI_HALF, y: 0.02 })
-    addRibbon(layer, plan.brts, mat.brts, bounds, { halfWidth: BRTS_HALF, y: 0.035 })
+    // ── the main cross arm, at the width its own cross-section says ──
+    addRibbon(layer, plan.ambli, mat.ambli, bounds, { halfWidth: plan.xs.half, y: 0.02 })
+    if (plan.hasTransit) {
+      addRibbon(layer, plan.brts, mat.brts, bounds, { halfWidth: plan.xs.median, y: 0.035 })
+    }
 
-    // ── the thin west lane ──
-    addRibbon(layer, plan.west, mat.west, bounds, { halfWidth: plan.westHalf, y: 0.02 })
+    // ── the remaining cross arms, each at its own width ──
+    for (const m of plan.minor) {
+      addRibbon(layer, m.samples, mat.west, bounds, { halfWidth: m.half, y: 0.02 })
+    }
 
     // ── the paint, the kerbs and the pavements ──
     //
@@ -318,11 +322,13 @@ export default function Roads({ env }) {
       addInstances(layer, geo.edge, mat.mark, itemsIn(plan.ambliEdges, bounds))
       const paves = addInstances(layer, geo.pave, mat.pave, itemsIn(plan.pavements, bounds))
       if (paves) paves.receiveShadow = true
-      addInstances(layer, geo.westDash, mat.yellow, itemsIn(plan.westDashes, bounds))
+      for (const m of plan.minor) {
+        addInstances(layer, geo.westDash, mat.yellow, itemsIn(m.dashes, bounds))
+      }
       addInstances(layer, geo.zebra, mat.mark, itemsIn(plan.zebra, bounds))
     }
 
-    // ── the BRTS station ──
+    // ── the transit station, where the network found a corridor ──
     const plat = addInstances(layer, geo.platform, mat.platform, itemsIn(plan.platform, bounds))
     if (plat) plat.castShadow = true
     addInstances(layer, geo.roof, mat.roof, itemsIn(plan.roof, bounds))

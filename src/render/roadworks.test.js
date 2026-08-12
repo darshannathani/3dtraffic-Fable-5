@@ -12,7 +12,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { itemsIn, ribbonRuns, roadPlan, walk } from './roadworks.js'
+import { crossSection, itemsIn, ribbonRuns, roadPlan, walk } from './roadworks.js'
 import { inBounds } from './scatter.js'
 import { createNetwork } from '../sim/network.js'
 import osm from '../data/osm.json' with { type: 'json' }
@@ -143,9 +143,12 @@ test('a chunk the ribbon never enters gets nothing', () => {
 test('every marking and structure lands in exactly one chunk', () => {
   const chunks = grid(250)
   const lists = ['piers', 'caps', 'serviceDashes', 'kerbs', 'ambliDashes',
-    'ambliEdges', 'pavements', 'westDashes', 'zebra', 'platform', 'roof', 'columns']
-  for (const name of lists) {
-    const items = plan[name]
+    'ambliEdges', 'pavements', 'zebra', 'platform', 'roof', 'columns']
+  const named = lists.map(name => [name, plan[name]])
+  // the minor arms' centre dashes are per arm, and file the same way
+  plan.minor.forEach((m, i) => named.push([`minor[${i}].dashes`, m.dashes]))
+
+  for (const [name, items] of named) {
     assert.ok(items.length, `${name} is empty`)
     const filed = chunks.reduce((n, c) => n + itemsIn(items, c.bounds).length, 0)
     assert.equal(filed, items.length, `${name}: ${filed} filed of ${items.length}`)
@@ -162,4 +165,114 @@ test('a pier keeps its paint wherever the tile boundaries fall', () => {
       assert.equal(p.paint, plan.piers.indexOf(p), 'a pier lost its place in the sequence')
     }
   }
+})
+
+// ── the cross-section ─────────────────────────────────────────────────
+//
+// The five offsets down the main cross arm used to be five constants measured
+// off a photograph of Ambli Bopal Road and then applied to whatever arm pointed
+// east. Constants like that drift apart and fail silently — the street lights
+// deleted themselves the same way — so what is checked here is that the section
+// stays COHERENT at any width, not that it reproduces one photograph.
+
+test('the cross-section stays in order at every width', () => {
+  for (const half of [4, 5.5, 8, 9, 12, 18, 25]) {
+    for (const transit of [false, true]) {
+      const xs = crossSection(half, { transit })
+      assert.ok(xs.kerb > xs.median, `kerb inside the median at ${half}`)
+      assert.ok(xs.edge > xs.kerb, `edge line inboard of the kerb at ${half}`)
+      assert.ok(xs.edge <= xs.half, `edge line off the tarmac at ${half}`)
+      assert.ok(xs.pave > xs.half, `pavement inside the carriageway at ${half}`)
+      if (xs.lane != null) {
+        assert.ok(xs.lane > xs.kerb && xs.lane < xs.edge,
+          `lane divider outside the running lanes at ${half}`)
+      }
+    }
+  }
+})
+
+test('a median corridor widens the road rather than eating the lanes', () => {
+  const plain = crossSection(9)
+  const withBus = crossSection(9, { transit: true })
+  assert.equal(plain.median, 0)
+  assert.ok(withBus.median > 0)
+  assert.equal(withBus.half - plain.half, withBus.median)
+  // every marking moves outboard by exactly the busway's half-width
+  for (const k of ['kerb', 'edge', 'pave']) {
+    assert.ok(Math.abs((withBus[k] - plain[k]) - withBus.median) < 1e-9,
+      `${k} did not clear the busway`)
+  }
+})
+
+test('a single-lane arm gets no lane divider to paint down its middle', () => {
+  assert.equal(crossSection(4).lane, null)
+  assert.ok(crossSection(12).lane != null)
+})
+
+// ── which arm is which ────────────────────────────────────────────────
+
+test('the detailed arm is the corridor arm, not whatever points east', () => {
+  assert.equal(plan.mainIndex, net.transitIndex)
+  assert.equal(plan.hasTransit, true)
+  assert.ok(plan.mainIndex >= 0)
+})
+
+test('the drawn section is the width the network says the arm is', () => {
+  const xs = crossSection(net.armHalfWidth(plan.mainIndex), { transit: plan.hasTransit })
+  assert.deepEqual(plan.xs, xs)
+})
+
+test('no corridor means no busway painted and no station built', () => {
+  const bare = createNetwork(osm, { required: true, transitBearing: null })
+  const p = roadPlan(bare)
+  assert.equal(p.hasTransit, false)
+  assert.equal(p.brts.length, 0, 'a busway ribbon with no corridor under it')
+  assert.equal(p.platform.length, 0, 'a station standing in an ordinary carriageway')
+  assert.equal(p.roof.length, 0)
+  assert.equal(p.columns.length, 0)
+  assert.equal(p.xs.median, 0)
+  // the arm itself is still drawn — it is a road, corridor or not
+  assert.ok(p.ambli.length > 20)
+  assert.ok(p.kerbs.length > 0)
+})
+
+test('every cross arm is drawn, not just the two at 90° and 270°', () => {
+  const axis = new Set([net.armIndexByBearing(0), net.armIndexByBearing(180)])
+  const cross = net.arms.filter(a => !axis.has(a.index))
+  const drawn = new Set([plan.mainIndex, ...plan.minor.map(m => m.index)])
+  for (const a of cross) {
+    // arms too short to sweep are the one exclusion, and they are stubs
+    if (a.length < 20) continue
+    assert.ok(drawn.has(a.index), `arm ${a.index} at ${a.bearing.toFixed(0)}° is bare ground`)
+  }
+  assert.ok(!drawn.has(net.armIndexByBearing(0)), 'the axis is drawn as the flyover, not as a cross arm')
+})
+
+test('a minor arm is swept at its own width, not at a shared constant', () => {
+  for (const m of plan.minor) {
+    assert.equal(m.half, net.armHalfWidth(m.index))
+    assert.ok(m.half >= 3, 'an arm too thin to drive on')
+  }
+})
+
+test('the zebra spans the road it crosses', () => {
+  // a crossing that stops short of the kerb is the same silent failure as a
+  // pavement inside the carriageway: it reads as fine and is not
+  const across = plan.zebra.map(z => Math.hypot(z.p.x - net.JC.x, z.p.z - net.JC.z))
+  assert.ok(across.length > 5)
+  const [s] = walk(net.armCurve(plan.mainIndex), 1, { from: 26, to: 26.01 })
+  const spread = plan.zebra
+    .map(z => (z.p.x - s.p.x) * s.left.x + (z.p.z - s.p.z) * s.left.z)
+    .filter(d => Math.abs(d) < 100)
+  const reach = Math.max(...spread.map(Math.abs))
+  assert.ok(reach >= plan.xs.half * 0.8, `the zebra reaches ${reach.toFixed(1)} m across a ${plan.xs.half.toFixed(1)} m half-road`)
+})
+
+test('the station sits on its arm, clear of the junction and short of the end', () => {
+  assert.equal(plan.platform.length, 1)
+  const [p] = plan.platform
+  const d = Math.hypot(p.p.x - net.JC.x, p.p.z - net.JC.z)
+  const len = net.armCurve(plan.mainIndex).getLength()
+  assert.ok(d > 30, `the station is ${d.toFixed(0)} m out, inside the junction box`)
+  assert.ok(d < len, 'the station is past the end of its own arm')
 })
