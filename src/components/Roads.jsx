@@ -36,6 +36,31 @@ const CONCRETE = '#d3ccba'   // the pale deck concrete from the photos
 const MARK_WHITE = '#e9e4d5'
 const MARK_YELLOW = '#d8b13c'
 
+/**
+ * Which way a road ribbon's triangles wind.
+ *
+ * Both builders below lay their vertices out as pairs — left of travel, then
+ * right of travel — and both used to index them `(l0, l1, r0), (r0, l1, r1)`.
+ * In this scene's frame (+X east, +Z SOUTH, +Y up) that winds CLOCKWISE seen
+ * from above, so every one of those surfaces faced DOWN: back-face culled from
+ * any camera above the ground, and lit from underneath in the rare view that
+ * did see one.
+ *
+ * Nothing about it looked like a bug. The kerbs, lane dashes, pavements,
+ * zebras and the flyover deck are all box instances, and a box is closed, so
+ * it is visible whichever way it is wound — the roads were outlined in
+ * markings, with the tarmac between them missing and the ground showing
+ * through. It reads as a road that fades out, not as one that was never drawn.
+ *
+ * Winding it the other way fixes the culling and the normals together, which
+ * is why this is worth more than setting the materials to `DoubleSide`:
+ * `computeVertexNormals()` derives the normal from this order, so a surface
+ * wound the wrong way is also shaded by a sun it is facing away from.
+ */
+function ribbonIndex(idx, l0, r0, l1, r1) {
+  idx.push(l0, r0, l1, r0, r1, l1)
+}
+
 /** Flat ribbon along a raw [[x, z], …] polyline (per-vertex left normals). */
 function polyRibbon(pts, halfWidth, y) {
   const pos = []
@@ -52,7 +77,7 @@ function polyRibbon(pts, halfWidth, y) {
     pos.push(pts[i][0] - lx * halfWidth, y, pts[i][1] - lz * halfWidth)
     if (i > 0) {
       const p = (i - 1) * 2, q = i * 2
-      idx.push(p, q, p + 1, p + 1, q, q + 1)
+      ribbonIndex(idx, p, p + 1, q, q + 1)
     }
   }
   const g = new THREE.BufferGeometry()
@@ -77,7 +102,7 @@ function ribbonFromSamples(samples, { halfWidth, offset = 0, y = 0.02 }) {
     pos.push(cx - s.left.x * halfWidth, y, cz - s.left.z * halfWidth)
     if (i > 0) {
       const a = (i - 1) * 2, b = a + 1, c = i * 2, d = c + 1
-      idx.push(a, c, b, b, c, d)
+      ribbonIndex(idx, a, b, c, d)
     }
   })
   const g = new THREE.BufferGeometry()

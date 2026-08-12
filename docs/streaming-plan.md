@@ -378,6 +378,17 @@ systematic line along a tile boundary is a seam.
   Per tile it is fine; over a whole city it is not. Keep it per tile — and
   build it once per chunk, via `useWorld().chunkIndex(key)`, not once per
   component.
+- **A surface wound the wrong way is not a subtle bug, it is an invisible one.**
+  Both road-ribbon builders in `Roads.jsx` indexed their triangles `(l0, l1,
+  r0), (r0, l1, r1)`, which in a +Y-up scene winds clockwise from above — so
+  every flat road surface faced DOWN and was back-face culled from every camera
+  above the ground. It survived this long because the kerbs, lane dashes,
+  pavements, zebras and the deck are box INSTANCES, and a box is closed: the
+  roads were outlined in their own markings with the ground showing through the
+  middle, which reads as a road fading out rather than one that was never
+  drawn. Fix the winding, not the material's `side` — `computeVertexNormals()`
+  derives from the same order, so the wrong winding is also lit from below.
+  `render/ribbon.test.js` takes the cross product for roads at every heading.
 - **A radius that made sense for a region amputates a city.** The minor street
   grid clipped every road to `clipToRadius(r.pts, workR)` — a 330 m disc about
   the SCENE ORIGIN. In the one-chunk bundled region that was a sensible fog

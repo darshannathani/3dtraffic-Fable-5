@@ -43,6 +43,22 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
    not a deck on piers. Better than the hole it replaces, but a flyover across
    the city still reads as a road that happens to be 45 cm up.
 
+   **And a fourth, underneath all of it: the road surfaces faced DOWN.** Both
+   ribbon builders wound their triangles clockwise seen from above, so every
+   flat road in the scene — the whole minor grid, the service roads, the main
+   cross arm, the busway — was back-face culled from any camera above the
+   ground. Fixing the three filters above changed nothing on screen because of
+   it, which is how it was finally caught: 7,554 verified vertices of street
+   grid, in the scene, `visible: true`, valid bounds, painted bright red and
+   lifted 30 m in the air, and still not one red pixel in the frame.
+
+   It hid for so long because it does not look like a missing surface. The
+   kerbs, dashes, pavements, zebras and the deck are box INSTANCES, and a box
+   is closed, so all of those drew: the roads were outlined in their own
+   markings with the ground showing through the middle. That reads as a road
+   fading out, not as one that was never drawn. `render/ribbon.test.js` pins
+   the winding at every heading.
+
 1. ~~**Scene origin ~9.6 km off.**~~ **FIXED.** `openWorld({ focus })` now takes
    the focus lat/lon and converts it into the bake's city frame via `cityOf()`,
    so scene (0, 0) lands on the junction `config.js` names instead of the
