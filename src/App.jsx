@@ -24,26 +24,6 @@ import WorldDriver from './components/WorldDriver.jsx'
 import HUD from './components/HUD.jsx'
 import Keybindings from './components/Keybindings.jsx'
 
-const NO_STATS = { queues: [], stopped: 0, moving: 0, armFlow: [] }
-
-/** Sample the (non-React) sim's live stats into React ~5×/s for the HUD. */
-function useSimStats(sim) {
-  const [stats, setStats] = useState(NO_STATS)
-  useEffect(() => {
-    if (!sim) return setStats(NO_STATS)
-    const id = setInterval(() => {
-      setStats({
-        queues: sim.stats.queues.slice(),
-        stopped: sim.stats.stopped,
-        moving: sim.stats.moving,
-        armFlow: sim.armFlow.slice(),
-      })
-    }, 200)
-    return () => clearInterval(id)
-  }, [sim])
-  return stats
-}
-
 /**
  * The traffic sim, built from the world's junction rather than the bundled
  * region's.
@@ -87,7 +67,6 @@ function Scene() {
   const flow = useTomTomFlow(network?.arms)
   const [wx, setWx] = useState('live')
   const env = useEnvironment(wx === 'live' ? null : wx)
-  const stats = useSimStats(sim)
 
   const [cinematic, setCinematic] = useState(false)
   const [fx, setFx] = useState(true)
@@ -161,7 +140,6 @@ function Scene() {
       <HUD
         flow={flow}
         env={env}
-        stats={stats}
         cinematic={cinematic}
         setCinematic={setCinematic}
         fx={fx}

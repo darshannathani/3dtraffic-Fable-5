@@ -236,86 +236,6 @@ html, body, #root, .app {
     rgba(255, 255, 255, 0) 100%);
 }
 
-/* congestion + per-arm readout */
-.hud-readout { padding: 10px 6px 2px; }
-
-.hud-stat {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 9px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.hud-stat .val {
-  margin-left: auto;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  color: #fbf6ee;
-}
-.bar {
-  flex: 1;
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
-  overflow: hidden;
-}
-.bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--green), var(--accent) 55%, #ef3b2f);
-  transition: width 0.6s ease;
-}
-
-.hud-speed {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 7px;
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-  color: var(--ink-4);
-}
-
-.hud-arms {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 9px;
-}
-.hud-arm {
-  display: grid;
-  grid-template-columns: 6.4em 1fr 4.8em;
-  align-items: center;
-  gap: 8px;
-  font-size: 9.5px;
-  letter-spacing: 0.02em;
-}
-.hud-arm .arm-name {
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hud-arm .arm-bar {
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
-  overflow: hidden;
-}
-.hud-arm .arm-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.5s ease, background 0.5s ease;
-}
-.hud-arm .arm-q {
-  text-align: right;
-  color: var(--ink-4);
-  white-space: nowrap;
-}
-
 /* weather: a segmented control with a thumb that slides between modes */
 .hud-seg-wrap { padding: 10px 0 0; }
 .hud-seg {
@@ -532,12 +452,11 @@ kbd {
   .hud-credit { display: none; }
   .hud-dock { width: 320px; bottom: 20px; }
   .hud-toggles { grid-template-columns: repeat(2, 1fr); }
-  .hud-arm { grid-template-columns: 4.6em 1fr 4.2em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hud-source .dot { animation: none; }
   .hud-dock { animation: none; }
-  .bar-fill, .hud-arm .arm-fill, .hud-seg .thumb { transition: none; }
+  .hud-seg .thumb { transition: none; }
   .keys-overlay { animation: none; }
 }

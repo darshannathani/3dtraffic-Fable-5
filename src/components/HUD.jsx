@@ -1,25 +1,16 @@
 import { useEffect, useState } from 'react'
 import { JUNCTION } from '../config.js'
-import { useWorld } from '../hooks/useWorld.jsx'
 
 /**
  * The one piece of chrome over the render: a floating glass panel at the foot
  * of the frame, with the place-name set large in the top corner.
  *
- * Everything in it is live — the flow source, the sky, the congestion, the
- * per-arm queues — so the panel is a readout first and a control second. Press
- * W for the render on its own; the title stays, as a caption.
+ * It says where the data is coming from and what the sky is doing, and then
+ * gets out of the way. The traffic still measures per-arm congestion — it
+ * drives the road heatmap and the overlay — but the numbers were a dashboard
+ * bolted to a view, so they are not printed here. Press W for the render on
+ * its own; the title stays, as a caption.
  */
-
-// same green→amber→red ramp as the 3D heatmap, for the arm bars
-function flowColor(f) {
-  if (f >= 0.6) {
-    const t = (f - 0.6) / 0.4
-    return `rgb(${Math.round(244 - t * 210)}, ${Math.round(167 + t * 30)}, ${Math.round(44 + t * 50)})`
-  }
-  const t = Math.max(0, f - 0.2) / 0.4
-  return `rgb(${Math.round(239 - t * 0)}, ${Math.round(59 + t * 108)}, ${Math.round(47 - t * 3)})`
-}
 
 /**
  * The weather modes, and the colour each gives the segmented control's thumb.
@@ -34,23 +25,14 @@ const WX_OPTS = [
 ]
 
 export default function HUD({
-  flow, env, stats, cinematic, setCinematic, fx, setFx,
+  flow, env, cinematic, setCinematic, fx, setFx,
   heat, setHeat, overlay, setOverlay, wx, setWx,
 }) {
-  // the arms of whichever junction the world settled on, not the bundled
-  // region's — empty until the map has opened
-  const { network } = useWorld()
-  const arms = network?.arms ?? []
-
-  const pct = Math.round((1 - flow.factor) * 100)
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
   const sourceLabel =
     flow.mode === 'live' ? 'TomTom · live'
     : flow.mode === 'simulated' ? 'Simulated flow'
     : 'Connecting…'
-
-  const armFlow = stats?.armFlow ?? []
-  const queues = stats?.queues ?? []
 
   const wxIndex = Math.max(0, WX_OPTS.findIndex(o => o.id === wx))
   const wxMode = WX_OPTS[wxIndex]
@@ -114,42 +96,6 @@ export default function HUD({
           </div>
 
           <div className="hud-rule" />
-
-          <div className="hud-readout">
-            <div className="hud-stat">
-              <label>Congestion</label>
-              <div className="bar">
-                <div className="bar-fill" style={{ width: `${pct}%` }} />
-              </div>
-              <span className="val">{pct}%</span>
-            </div>
-
-            {flow.currentSpeed != null && (
-              <div className="hud-speed">
-                <span>{flow.currentSpeed} km/h · busiest arm</span>
-                <span>free flow {flow.freeFlowSpeed} km/h</span>
-              </div>
-            )}
-
-            {/* however many arms the junction has, named and ordered by the graph */}
-            <div className="hud-arms">
-              {arms.map((arm, i) => {
-                const f = armFlow[i] ?? 1
-                return (
-                  <div className="hud-arm" key={arm.index}>
-                    <span className="arm-name">{arm.name}</span>
-                    <div className="arm-bar">
-                      <div
-                        className="arm-fill"
-                        style={{ width: `${Math.round((1 - f) * 100)}%`, background: flowColor(f) }}
-                      />
-                    </div>
-                    <span className="arm-q">{queues[i] ? `${queues[i]} queued` : 'clear'}</span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
 
           <div className="hud-seg-wrap">
             <div
