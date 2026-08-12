@@ -9,7 +9,7 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
 | **2** | the graph replaces the fixed N/E/S/W arms | ✅ done |
 | **3a** | tile loader — radius load/evict, rebasing, `nearGraph` | ✅ done |
 | **3b** | per-tile render lifecycle, disposal, camera drives the world | ✅ done |
-| **3c** | LOD bands, budgeted by tile content | ❌ not started — **next**, and now measurable |
+| **3c** | LOD bands, budgeted by tile content | ✅ done — `render/lod.js`, three levels, budget in footprints |
 | **3d** | travelling camera + camera-scoped sim | ✅ done — WASD/arrows travel, touch pans, tiles follow |
 | **3e** | city-scale live traffic via TomTom flow tiles | ❌ not started |
 | **4** | de-hardcode the set pieces (BRTS still declared in `config.js`) | 🟡 partial |
@@ -33,11 +33,6 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
   so far (~140 ms at a 1 km view) is a synthetic extrapolation in which
   clustering and arm-walking did no work, so the truth is worse by an unknown
   margin. `NEAR_RADIUS` (500 m) depends on the real number.
-- **3c, LOD bands budgeted by tile content.** Now the next thing to do, and for
-  the first time it can be measured rather than inferred: hold Shift+W from
-  Vakil Bridge and you cross a tile every couple of seconds, so the tiles with
-  2,167 buildings in them arrive at a rate that shows what the budget has to
-  be. Before movement existed there was no way to meet one.
 - **Make the anchor follow the camera.** Travelling now works, but the network
   — flyover, lamps, traffic, HUD title — stays pinned to wherever the scene
   opened, so travel far enough and the sim is kilometres behind you. See the
@@ -45,6 +40,33 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
   it is a design decision, not a patch.
 
 ## Done since the table was written
+
+- **3c, LOD budgeted by tile content.** `src/render/lod.js` decides how much
+  detail each resident chunk is worth, and every renderer coarsens the same
+  chunk at the same moment because they all read the one plan.
+
+  The budget is denominated in FULL-DETAIL FOOTPRINTS (a road counts half of
+  one), which makes it legible against the only configuration with a record of
+  running well: the bundled region is ~1,050 units, and the budget is 2,600.
+  Chunks are levelled nearest-first, spending as each is placed, so one heavy
+  tile coarsens what is behind it while a suburb of near-empty tiles all stay
+  full — the distinction a distance ladder cannot make, since the two look
+  identical to it. The counts come from the manifest the bake already writes,
+  so a chunk's cost is known before anything is built from it.
+
+  Three levels: full, coarse (footprints ≥ 150 m², no tanks, showroom bands,
+  road paint or light pools, foliage thinned to 45%), distant (≥ 400 m², no
+  planting or lamps, surfaces and the through streets only). The two area
+  thresholds were picked off the real bake — at the busiest tiles they keep
+  26–59% and 4–11% of footprints, which is what sizes each level's share of
+  the budget.
+
+  A level change is a REBUILD of that chunk, so it is hysteretic (100 m either
+  side of a band edge, against the driver's 120 m step) and `useChunkLayers`
+  keys its layers on `chunk@level` — a re-levelled chunk is disposed and rebuilt
+  by exactly the machinery that adds and drops tiles, with its neighbours
+  untouched. The HUD prints the live plan (`16 tiles · 3 full · 5 coarse ·
+  8 far`), which is the only way to see where the budget is actually going.
 
 - **User movement.** `src/sim/travel.js` holds the policy — key map, the
   ground-plane basis, speed as a multiple of the orbit distance, and the

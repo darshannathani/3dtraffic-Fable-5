@@ -362,6 +362,28 @@ export class TileWorld {
   }
 
   /**
+   * What a chunk holds, without loading or walking it.
+   *
+   * The bake writes a road and building count per tile into the manifest, so
+   * the cost of drawing a chunk is known before anything is built from it —
+   * which is what lets the LOD budget be spent in one pass over the resident
+   * set rather than discovered a tile at a time as the stalls arrive.
+   *
+   * Bounds are in the SCENE frame, like everything else a renderer is handed.
+   */
+  chunkInfo(key) {
+    const bounds = this.chunkBounds(key)
+    if (!bounds) return null
+    const entry = this.available.get(key)
+    return {
+      key,
+      bounds,
+      roads: entry?.roads ?? 0,
+      buildings: entry?.buildings ?? 0,
+    }
+  }
+
+  /**
    * The graph over only the roads within `radius` of a point.
    *
    * Vehicles are simulated in a band around the camera; everything beyond it
@@ -494,6 +516,19 @@ export function regionWorld(region) {
       return key === REGION_CHUNK
         ? { x0: -Infinity, z0: -Infinity, x1: Infinity, z1: Infinity }
         : null
+    },
+    // The region is the scene: it is always the nearest chunk there is, and at
+    // ~1,050 budget units it is what the LOD budget was sized against, so it
+    // draws at full detail and the non-streaming path is unchanged.
+    chunkInfo(key) {
+      const bounds = this.chunkBounds(key)
+      if (!bounds) return null
+      return {
+        key,
+        bounds,
+        roads: region.roads?.length ?? 0,
+        buildings: region.buildings?.length ?? 0,
+      }
     },
     get stats() {
       return {

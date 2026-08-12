@@ -92,7 +92,12 @@ export default function StreetFurniture({ env }) {
 
   const lamps = useMemo(() => networkLamps(network), [network])
 
-  const root = useChunkLayers(useCallback((features, layer, { bounds, chunkIndex }) => {
+  const root = useChunkLayers(useCallback((features, layer, { bounds, chunkIndex, lod }) => {
+    // A lamp is a 7 m pole 20 cm thick; past the coarse band it is a draw call
+    // for a couple of pixels. The light POOL goes a band earlier — it is an
+    // additive disc drawn over the road, so it costs overdraw rather than
+    // geometry, and it is the more expensive of the two to keep.
+    if (!lod.lamps) return
     const index = chunkIndex()
     if (!index) return
 
@@ -109,10 +114,12 @@ export default function StreetFurniture({ env }) {
     addInstances(layer, shared.headGeo, shared.headMat, mine)
 
     // the pool sits on the surface at the lamp's base — road or deck
-    const pools = addInstances(layer, shared.poolGeo, shared.poolMat, mine, 0.08)
-    if (pools) {
-      pools.frustumCulled = false
-      pools.renderOrder = 3
+    if (lod.pools) {
+      const pools = addInstances(layer, shared.poolGeo, shared.poolMat, mine, 0.08)
+      if (pools) {
+        pools.frustumCulled = false
+        pools.renderOrder = 3
+      }
     }
   }, [shared, lamps]))
 

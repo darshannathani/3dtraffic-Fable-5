@@ -531,6 +531,24 @@ test('the road halo brings in the neighbours roads but not their buildings', asy
   )
 })
 
+test('a chunk reports what it holds without being walked', async () => {
+  const world = await openTiles([500, 500])
+  await world.ensure(0, 0, 900)
+
+  for (const key of world.chunks) {
+    const info = world.chunkInfo(key)
+    const features = world.chunkFeatures(key)
+    assert.equal(info.key, key)
+    assert.deepEqual(info.bounds, world.chunkBounds(key))
+    // the counts come from the manifest the bake wrote, which is what makes
+    // them free — but they have to be the counts of what is actually in there
+    assert.equal(info.roads, features.roads.length)
+    assert.equal(info.buildings, features.buildings.length)
+  }
+
+  assert.equal(world.chunkInfo('9999,9999'), null)
+})
+
 test('the region fallback is a single chunk holding everything', async () => {
   const region = JSON.parse(readFileSync(join(dir, 'region.json'), 'utf8'))
   const world = regionWorld(region)
@@ -540,6 +558,14 @@ test('the region fallback is a single chunk holding everything', async () => {
   assert.equal(only.roads.length, world.features.roads.length)
   assert.equal(only.buildings.length, world.features.buildings.length)
   assert.equal(world.chunkFeatures('nope'), null)
+
+  // and it reports itself the same way a tile does, so the detail policy does
+  // not need to know which kind of world it is looking at
+  const info = world.chunkInfo(world.chunks[0])
+  assert.equal(info.roads, world.features.roads.length)
+  assert.equal(info.buildings, world.features.buildings.length)
+  assert.equal(info.bounds.x0, -Infinity)
+  assert.equal(world.chunkInfo('nope'), null)
 })
 
 // ── following the camera ──────────────────────────────────────────────

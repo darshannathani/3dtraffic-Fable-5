@@ -15,6 +15,7 @@ more. What is left is at the bottom, under "Still outstanding".
 | `src/sim/tiles.js` | `openWorld()`, `ensure()`, `rebase()`, `features`, `graph`, `nearGraph()`, `chunks`, `chunkFeatures()` |
 | `src/sim/buildings.js` | `createBuildingIndex(features, {keepR, extra})`, `createChunkIndex(features, {streaming})`, `regionIndex()` |
 | `src/sim/network.js` | `createNetwork(source, {focus, workR})` → `{junction, arms, spCenterline, deckProfile, …}` |
+| `src/render/lod.js` | `lodPlan(chunks, {focus, budget, previous})`, `detailFor(level)` — how much detail each chunk is worth, tested |
 | `src/render/tileLayer.js` | `createTileLayer()`, `createLayerSet(build)` — owns geometry, disposes it |
 | `src/render/useChunkLayers.js` | `useChunkLayers(build)` — one layer per resident chunk, kept in step |
 | `src/render/scatter.js` | `chunkRandom(key)`, `scatterInBounds(bounds, …)`, `inBounds()` |
@@ -153,9 +154,54 @@ becomes: build **per chunk** through `useChunkLayers`, keyed by chunk.
    reason — there are no render tests, so anything left inside `useFrame` can
    only be checked by looking at it.
 
+6. ~~**Detail, budgeted by content**~~ — **done**. Every resident chunk was
+   built at full detail, which held only while nothing could travel far enough
+   to hold many at once. `render/lod.js` is the policy and `useWorld` runs it
+   once per driver step, off the manifest's per-tile counts.
+
+   Three things about it are decisions rather than tuning:
+
+   - **The budget is in FULL-DETAIL FOOTPRINTS**, roads at half of one, and it
+     is 2,600 — two and a half bundled regions. Denominating it in the thing
+     the scene is actually made of means it can be compared to the one
+     configuration with a long record of rendering comfortably, instead of
+     being a number nobody can argue with. A tile's cost is known from the
+     manifest before it is built, which is what lets the whole resident set be
+     levelled in one pass rather than discovered a stall at a time.
+   - **Content decides, distance only caps.** Chunks are levelled nearest
+     first, spending as each is placed. A tile with 2,167 buildings therefore
+     coarsens the ones behind it and a suburb of 1-building tiles all stay
+     full — from the same load radius, which is exactly the case a distance
+     ladder cannot express. Distance still sets a ceiling, measured to the
+     chunk's nearest EDGE: a kilometre tile's centre is up to 707 m from a
+     camera standing inside it, so a centre-based band would coarsen the
+     ground under your feet.
+   - **A level change is a rebuild**, so it is hysteretic by 100 m — under the
+     driver's 120 m step, so the two do not fight — and the rebuild goes
+     through the layer set rather than around it: `useChunkLayers` keys layers
+     on `chunk@level`, so a re-levelled chunk is disposed and rebuilt by the
+     same code that adds and drops tiles, with everything else untouched.
+
+   What each level drops is in one table in `lod.js`, not scattered across the
+   four renderers, because they have to agree: a chunk drawn full by Nature and
+   distant by Buildings would plant trees inside buildings that were never
+   extruded. The two area thresholds (150 m², 400 m²) were measured off the
+   real bake rather than guessed — at the busiest tiles they keep 26–59% and
+   4–11% of footprints, which is where each level's share of the budget comes
+   from.
+
 ## Verifying
 
-There are no render tests; correctness is by eye. The loop that worked:
+Not everything needs a picture, and pictures are the expensive way to find
+out. The HUD prints the live plan — `16 tiles · 3 full · 5 coarse · 8 far` —
+so what the streaming and detail machinery is doing can be read out of the DOM
+in a headless run: load the page, hold Shift+W for a few seconds, read
+`.hud-tiles` again, and watch the console. That covers "is the budget being
+spent, and did anything throw while spending it" without a single screenshot.
+Reach for the loop below only for things that are genuinely a LOOK.
+
+There are no render tests; the rest of correctness is by eye. The loop that
+worked:
 
 ```bash
 npm run build
@@ -217,6 +263,12 @@ systematic line along a tile boundary is a seam.
 - **Do not rebuild unmoved tiles.** `createLayerSet.sync()` already avoids it;
   don't defeat it by recreating the set each render. `useChunkLayers` keys its
   set on the world alone and takes the build callback by ref for this reason.
+  A chunk's LOD level is part of its layer's identity, so anything that makes
+  levels churn — a band without hysteresis, a budget recomputed from a moving
+  number — rebuilds geometry for a change nobody asked for. Levels are only
+  recomputed when the driver steps (every 120 m), and the plan is compared
+  before it is published, so a plan that came out the same costs one string
+  comparison and no React work at all.
 - **Rebasing must not rebuild.** Each layer records the origin it was built at
   and is offset by the difference on rebase. Do not "fix" this by rebuilding.
 - **Corridor culling stops at the tile edge.** A footprint is filed under the

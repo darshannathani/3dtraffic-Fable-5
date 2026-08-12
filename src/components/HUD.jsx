@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { JUNCTION } from '../config.js'
+import { useWorld } from '../hooks/useWorld.jsx'
 
 /**
  * The one piece of chrome over the render: a floating glass panel at the foot
@@ -28,6 +29,13 @@ export default function HUD({
   flow, env, cinematic, setCinematic, fx, setFx,
   heat, setHeat, overlay, setOverlay, wx, setWx,
 }) {
+  // What the city is streaming, and how much of it is being drawn in full.
+  // The whole point of budgeting detail by tile content is that the budget is
+  // spent somewhere different from one junction to the next, and this is the
+  // only way to see where — inferring it from the framerate is guesswork.
+  const { world, lodCounts } = useWorld()
+  const streaming = !!world?.streaming
+
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
   const sourceLabel =
     flow.mode === 'live' ? 'TomTom · live'
@@ -78,7 +86,7 @@ export default function HUD({
       {!chrome && (
         <button type="button" className="hud-show" onClick={() => setChrome(true)}>
           <span className="dot" />
-          <span>Show panel · W</span>
+          <span>Show panel · H</span>
         </button>
       )}
 
@@ -97,6 +105,15 @@ export default function HUD({
               {env.tempC != null && <span className="temp">{env.tempC}°C</span>}
             </div>
           </div>
+
+          {streaming && (
+            <div className="hud-tiles">
+              <span>{world.chunks.length} tiles</span>
+              <span className="levels">
+                {lodCounts[0]} full · {lodCounts[1]} coarse · {lodCounts[2]} far
+              </span>
+            </div>
+          )}
 
           <div className="hud-rule" />
 

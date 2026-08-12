@@ -183,8 +183,16 @@ function createSharedAssets() {
   }
 }
 
-/** Extrude one chunk's footprints into `layer`. */
-function buildChunk(layer, index, shared) {
+/**
+ * Extrude one chunk's footprints into `layer`, at the detail it is worth.
+ *
+ * `lod` culls by FOOTPRINT AREA rather than by count, because that is what
+ * survives being looked at: the small plots are what a distant tile can lose
+ * without the city changing shape, and the big ones are its skyline. At the
+ * busiest tiles in the bake this keeps 26–59% of footprints at `coarse` and
+ * 4–11% at `distant`, which is what sizes the budget in `render/lod.js`.
+ */
+function buildChunk(layer, index, shared, lod) {
   const walls = []
   const caps = []
   const bands = []
@@ -193,6 +201,7 @@ function buildChunk(layer, index, shared) {
   const c = new THREE.Color()
 
   for (const b of index.buildings) {
+    if (b.area < lod.minArea) continue
     const geo = extrudeFootprint(b.pts, b.height)
     const cap = extractGroup(geo, 0)
     const wall = extractGroup(geo, 1)
@@ -207,14 +216,14 @@ function buildChunk(layer, index, shared) {
     }
 
     // lit showroom band at street level on the bigger commercial plots
-    if (b.area > 380 && b.distJC < 220) {
+    if (lod.bands && b.area > 380 && b.distJC < 220) {
       const band = extrudeFootprint(b.pts, 3.6)
       const bw = extractGroup(band, 1)
       band.dispose()
       if (bw) bands.push(bw)
     }
 
-    if (b.area > 60) {
+    if (lod.tanks && b.area > 60) {
       const n = b.area > 600 ? 2 : 1
       for (let k = 0; k < n; k++) {
         const v = b.pts[Math.floor(rnd() * b.pts.length)]
@@ -271,7 +280,11 @@ function buildChunk(layer, index, shared) {
 
   // rooftop name board on the real SATYAMEV ELITE (the hand-traced 13-floor
   // office), not whichever complex happens to be biggest
-  const hero = index.buildings.find(b => b.name === 'SATYAMEV ELITE')
+  // …if this chunk drew it at all: a board hanging over a footprint the
+  // detail level culled would be a sign floating in the air
+  const hero = index.buildings.find(
+    b => b.name === 'SATYAMEV ELITE' && b.area >= lod.minArea,
+  )
   if (hero) {
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(16, 2.2, 0.4), shared.mats.nameBoard,
@@ -286,9 +299,9 @@ export default function Buildings({ env }) {
   const shared = useMemo(() => createSharedAssets(), [])
   useEffect(() => () => shared.dispose(), [shared])
 
-  const root = useChunkLayers(useCallback((features, layer, { chunkIndex }) => {
+  const root = useChunkLayers(useCallback((features, layer, { chunkIndex, lod }) => {
     const index = chunkIndex()
-    if (index) buildChunk(layer, index, shared)
+    if (index) buildChunk(layer, index, shared, lod)
   }, [shared]))
 
   // night: windows glow, showrooms blaze, name boards shine

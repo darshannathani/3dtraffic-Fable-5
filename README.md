@@ -165,6 +165,22 @@ vertex's OSM node id, so merging the tiles welds it back into one edge with no
 junction invented at the seam. That property is what makes tiling viable, and
 it is why the bake carries node ids at all.
 
+### Detail, budgeted by content
+
+Tiles are wildly uneven — the median holds **1** building and the worst holds
+**2,167** — so how much a chunk is worth drawing cannot be decided by distance
+alone. `src/render/lod.js` spends a fixed budget, denominated in full-detail
+footprints (2,600 of them, against the bundled region's ~1,050), over the
+resident chunks nearest-first: one dense tile coarsens what is behind it, while
+a suburb of near-empty tiles all stay full. Costs come free from the manifest
+the bake writes, so a chunk's price is known before anything is built from it.
+
+Three levels — full, coarse, distant — and a single table says what each one
+draws, because Buildings, Roads, Nature and StreetFurniture must coarsen the
+same chunk at the same moment. Changing a chunk's level rebuilds it, so the
+bands are hysteretic and the layers are keyed on `chunk@level`. The HUD prints
+the live plan (`16 tiles · 3 full · 5 coarse · 8 far`).
+
 ## Architecture
 
 | File | Role |
@@ -173,6 +189,7 @@ it is why the bake carries node ids at all.
 | `src/sim/graph.js` | Welds baked ways into nodes/edges/junctions; n-arm junctions |
 | `src/sim/network.js` | The scene's junction and its arms, derived from the graph |
 | `src/sim/tiles.js` | Streaming tile world: load/evict by radius, rebasing, merged graph |
+| `src/render/lod.js` | How much detail each resident chunk gets, budgeted by tile content |
 | `scripts/build-osm.mjs` | City bake: `.osm.pbf` → tiles + focus region |
 | `scripts/lib/osm-pbf.mjs` | Streaming `.osm.pbf` reader (no runtime deps) |
 | `src/sim/routes.js` | Lane splines (left-hand traffic, clockwise circulation), arc-length sampled at 1 m |

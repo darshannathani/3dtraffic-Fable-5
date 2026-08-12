@@ -5,6 +5,7 @@ import { openWorld } from '../sim/tiles.js'
 import { follow } from '../sim/follow.js'
 import { createChunkIndex } from '../sim/buildings.js'
 import { createNetwork } from '../sim/network.js'
+import { lodPlan, lodSummary, planKey } from '../render/lod.js'
 import { JUNCTION } from '../config.js'
 import region from '../data/osm.json' with { type: 'json' }
 
@@ -32,6 +33,11 @@ import region from '../data/osm.json' with { type: 'json' }
  *                 corridor cull inside it is O(buildings x nearby segments) —
  *                 three components each building their own would triple the
  *                 most expensive thing that happens when a tile loads.
+ *   `lod`         `Map(chunk key → level)`, a NEW map whenever the plan
+ *                 changes so an effect can depend on it. Every component
+ *                 drawing a chunk reads its level from this one map — they
+ *                 must agree, or one would plant trees on a building another
+ *                 never extruded.
  *   `drive`       tell the world where the camera is looking. Everything
  *                 above moves in response; see below.
  *
@@ -41,14 +47,29 @@ import region from '../data/osm.json' with { type: 'json' }
  */
 const WorldContext = createContext({
   world: null, generation: 0, network: null, shift: null,
+  lod: new Map(), lodCounts: [0, 0, 0],
   chunkIndex: () => null, drive: () => {},
 })
 
 export const useWorld = () => useContext(WorldContext)
 
+/**
+ * The detail plan for a world, as seen from a scene-frame point.
+ *
+ * `previousLevels` is the `Map(key → level)` in force, which the policy needs
+ * in order to hold a chunk at the level it is already drawn at unless it has
+ * clearly moved on — changing a chunk's level rebuilds its geometry.
+ */
+function planFor(world, x, z, previousLevels) {
+  const chunks = world.chunks.map(key => world.chunkInfo(key)).filter(Boolean)
+  const levels = lodPlan(chunks, { focus: [x, z], previous: previousLevels })
+  return { levels, key: planKey(levels) }
+}
+
 export function WorldProvider({ radius = 900, children }) {
   const [state, setState] = useState({
     world: null, generation: 0, originKey: '0,0', shift: null,
+    lod: new Map(),
   })
 
   /**
@@ -62,6 +83,11 @@ export function WorldProvider({ radius = 900, children }) {
    */
   const anchor = useRef([0, 0])
 
+  // The detail plan in force. The next one reads it so a chunk is not
+  // re-levelled — which is a rebuild — the moment it drifts across a band
+  // edge; see `render/lod.js`.
+  const lodRef = useRef(null)
+
   useEffect(() => {
     let live = true
     // The focus matters only for a CITY bake: it puts (0, 0) at the middle of
@@ -74,11 +100,14 @@ export function WorldProvider({ radius = 900, children }) {
         await world.ensure(0, 0, radius)
         if (!live) return
         anchor.current = world.toCity(0, 0)
+        const plan = planFor(world, 0, 0, null)
+        lodRef.current = plan
         setState({
           world,
           generation: world.version,
           originKey: world.origin.join(),
           shift: null,
+          lod: plan.levels,
         })
       })
       .catch(err => console.error('[world] could not open a map:', err))
@@ -144,12 +173,22 @@ export function WorldProvider({ radius = 900, children }) {
     busy.current = true
     try {
       const { shift, added, removed } = await follow(world, x, z, radius)
-      if (shift || added.length || removed.length) {
+
+      // in the frame the world reports AFTER any rebase, which is the frame
+      // the chunk bounds coming back from it are in
+      const plan = planFor(
+        world, shift ? x + shift.dx : x, shift ? z + shift.dz : z, lodRef.current?.levels,
+      )
+      const relevelled = plan.key !== lodRef.current?.key
+      if (relevelled) lodRef.current = plan
+
+      if (shift || added.length || removed.length || relevelled) {
         setState(s => ({
           ...s,
           generation: world.version,
           originKey: world.origin.join(),
           shift: shift ? { ...shift } : s.shift,
+          lod: relevelled ? plan.levels : s.lod,
         }))
       }
       return shift
@@ -159,13 +198,16 @@ export function WorldProvider({ radius = 900, children }) {
   }, [radius])
 
   const value = useMemo(() => {
-    const { world, generation, shift } = state
+    const { world, generation, shift, lod } = state
     return {
       world,
       generation,
       network,
       shift,
       drive,
+      lod,
+      /** [full, coarse, distant] chunk counts, for the HUD. */
+      lodCounts: lodSummary(lod),
       chunkIndex(key) {
         if (!world) return null
         const [ox, oz] = world.origin

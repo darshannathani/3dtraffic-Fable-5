@@ -231,8 +231,17 @@ function addRibbon(layer, samples, mat, bounds, opts) {
   }
 }
 
-/** The mapped street grid this chunk holds, merged into one mesh. */
-function addMinorGrid(layer, roads, mat, workR) {
+/**
+ * The mapped street grid this chunk holds, merged into one mesh.
+ *
+ * `minLength` is the LOD knob, and it is a length rather than a count because
+ * of what the short ways ARE: driveways, slip lanes, the stub between two
+ * gates. They are most of the road COUNT in a residential tile and almost none
+ * of its road, so dropping them at distance costs the street pattern nothing
+ * while the through routes — the thing that reads as a city from above —
+ * survive to the last band.
+ */
+function addMinorGrid(layer, roads, mat, workR, minLength) {
   const geos = []
   for (const r of roads) {
     if (r.bridge) continue
@@ -241,7 +250,7 @@ function addMinorGrid(layer, roads, mat, workR) {
     if (!half) continue
     // Sits a touch lower than the detailed ribbons so overlaps never flicker.
     const clipped = clipToRadius(r.pts, workR)
-    if (clipped.length < 2 || plLength(clipped) < 8) continue
+    if (clipped.length < 2 || plLength(clipped) < minLength) continue
     geos.push(polyRibbon(resample(clipped, 6), half, 0.015))
   }
   if (!geos.length) return
@@ -264,9 +273,9 @@ export default function Roads({ env }) {
 
   const plan = useMemo(() => roadPlan(network), [network])
 
-  const root = useChunkLayers(useCallback((features, layer, { bounds }) => {
+  const root = useChunkLayers(useCallback((features, layer, { bounds, lod }) => {
     const { geo, mat } = shared
-    addMinorGrid(layer, features.roads ?? [], mat.minor, network?.workR ?? Infinity)
+    addMinorGrid(layer, features.roads ?? [], mat.minor, network?.workR ?? Infinity, lod.minRoad)
     if (!plan) return
 
     // ── the elevated structure ──
@@ -287,23 +296,33 @@ export default function Roads({ env }) {
     for (const offset of [SVC_SB, SVC_NB]) {
       addRibbon(layer, plan.service, mat.service, bounds, { halfWidth: SVC_HALF, offset, y: 0.02 })
     }
-    addInstances(layer, geo.dash, mat.mark, itemsIn(plan.serviceDashes, bounds))
 
     // ── Ambli Rd ──
     addRibbon(layer, plan.ambli, mat.ambli, bounds, { halfWidth: AMBLI_HALF, y: 0.02 })
     addRibbon(layer, plan.brts, mat.brts, bounds, { halfWidth: BRTS_HALF, y: 0.035 })
-    addInstances(layer, geo.kerb, mat.kerb, itemsIn(plan.kerbs, bounds))
-    addInstances(layer, geo.dash, mat.mark, itemsIn(plan.ambliDashes, bounds))
-    addInstances(layer, geo.edge, mat.mark, itemsIn(plan.ambliEdges, bounds))
-    const paves = addInstances(layer, geo.pave, mat.pave, itemsIn(plan.pavements, bounds))
-    if (paves) paves.receiveShadow = true
 
     // ── the thin west lane ──
     addRibbon(layer, plan.west, mat.west, bounds, { halfWidth: plan.westHalf, y: 0.02 })
-    addInstances(layer, geo.westDash, mat.yellow, itemsIn(plan.westDashes, bounds))
 
-    // ── crossings and the BRTS station ──
-    addInstances(layer, geo.zebra, mat.mark, itemsIn(plan.zebra, bounds))
+    // ── the paint, the kerbs and the pavements ──
+    //
+    // Every one of these is an instance per few metres of road, which makes
+    // them most of the instance count in a chunk and the first thing worth
+    // dropping — a 20 cm-wide lane dash a kilometre away is under a pixel.
+    // The SURFACES above are not optional at any distance: they are what the
+    // city is made of, and a chunk missing them is a hole in the ground.
+    if (lod.markings) {
+      addInstances(layer, geo.dash, mat.mark, itemsIn(plan.serviceDashes, bounds))
+      addInstances(layer, geo.kerb, mat.kerb, itemsIn(plan.kerbs, bounds))
+      addInstances(layer, geo.dash, mat.mark, itemsIn(plan.ambliDashes, bounds))
+      addInstances(layer, geo.edge, mat.mark, itemsIn(plan.ambliEdges, bounds))
+      const paves = addInstances(layer, geo.pave, mat.pave, itemsIn(plan.pavements, bounds))
+      if (paves) paves.receiveShadow = true
+      addInstances(layer, geo.westDash, mat.yellow, itemsIn(plan.westDashes, bounds))
+      addInstances(layer, geo.zebra, mat.mark, itemsIn(plan.zebra, bounds))
+    }
+
+    // ── the BRTS station ──
     const plat = addInstances(layer, geo.platform, mat.platform, itemsIn(plan.platform, bounds))
     if (plat) plat.castShadow = true
     addInstances(layer, geo.roof, mat.roof, itemsIn(plan.roof, bounds))

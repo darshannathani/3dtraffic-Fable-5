@@ -131,17 +131,28 @@ export default function Nature({ env }) {
 
   const greenery = useMemo(() => networkGreenery(network), [network])
 
-  const root = useChunkLayers(useCallback((features, layer, { key, bounds, world, chunkIndex }) => {
+  const root = useChunkLayers(useCallback((features, layer, { key, bounds, world, chunkIndex, lod }) => {
+    // the distant band plants nothing: a tree is 2 m across and the chunks
+    // that reach it are a kilometre away, so it costs a draw and shows nothing
+    if (!lod.foliage) return
     const index = chunkIndex()
     if (!index) return
 
     // The trees this chunk scatters for itself, seeded from its own key. A
     // streamed chunk is bounded by its tile, so it needs no radius; the
     // region is one unbounded chunk and does.
+    //
+    // Detail thins the scatter rather than clipping it to a radius: this is
+    // ground cover, and a hard edge in it reads as a bald patch where a
+    // sparser wood does not. Thinning is a lower `perKm2` from the SAME seed,
+    // so the trees a chunk keeps at a coarser level are the ones it already
+    // had — they thin out where they stand instead of the whole wood
+    // reshuffling as you approach.
     const rnd = chunkRandom(key, 1)
     const maxR = world?.streaming ? Infinity : SCATTER_R
-    const loose = scatterInBounds(bounds, { perKm2: BLOCK_TREES_PER_KM2, maxR, rnd })
-      .map(([x, z]) => ({ x, z, margin: 3, s: 0.7 + rnd() * 1.1, tone: rnd() }))
+    const loose = scatterInBounds(bounds, {
+      perKm2: BLOCK_TREES_PER_KM2 * lod.foliage, maxR, rnd,
+    }).map(([x, z]) => ({ x, z, margin: 3, s: 0.7 + rnd() * 1.1, tone: rnd() }))
 
     const trees = [
       ...greenery.trees.filter(t => inBounds(bounds, t.x, t.z)),
@@ -163,10 +174,12 @@ export default function Nature({ env }) {
       canopies.castShadow = true
     }
 
-    addInstances(
-      layer, shared.bushGeo, shared.bushMat,
-      greenery.bushes.filter(b => inBounds(bounds, b.x, b.z)),
-    )
+    if (lod.bushes) {
+      addInstances(
+        layer, shared.bushGeo, shared.bushMat,
+        greenery.bushes.filter(b => inBounds(bounds, b.x, b.z)),
+      )
+    }
   }, [shared, greenery]))
 
   const groundTex = useMemo(groundTexture, [])
