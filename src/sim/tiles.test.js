@@ -664,6 +664,45 @@ test('a missing manifest origin projects to the origin rather than NaN', () => {
   assert.deepEqual(cityOf(null, 23, 72), [0, 0])
 })
 
+// ── saying where the scene is on the Earth ────────────────────────────
+//
+// Everything inside the scene is metres from an origin that moves, so live
+// traffic — which arrives by lat/lon map tile — can only be asked about the
+// right place if the world can convert back. See `sim/flow.js`.
+
+test('a scene point converts back to the lat/lon it was projected from', async () => {
+  const world = await openTiles()
+  for (const [x, z] of [[0, 0], [1000, -500], [-2500, 3000]]) {
+    const [lat, lon] = world.geoAt(x, z)
+    const [cx, cz] = cityOf(world.manifest.origin, lat, lon)
+    assert.ok(Math.abs(cx - x) < 0.5 && Math.abs(cz - z) < 0.5,
+      `scene (${x}, ${z}) came back as city (${cx.toFixed(1)}, ${cz.toFixed(1)})`)
+  }
+})
+
+test('a rebase moves what a scene point means, not where the ground is', async () => {
+  const world = await openTiles()
+  const before = world.geoAt(1000, 1000)
+  world.rebase(1000, 1000)
+  // the same PLACE is now scene (0, 0) — the ground did not move, the frame did
+  const after = world.geoAt(0, 0)
+  assert.ok(Math.abs(after[0] - before[0]) < 1e-9 && Math.abs(after[1] - before[1]) < 1e-9,
+    `the ground moved: ${before} then ${after}`)
+})
+
+test('a region is georeferenced too, so live traffic works without a bake', () => {
+  const origin = { lat: LAT0, lon: LON0 }
+  const world = regionWorld({ origin, roads: [], buildings: [] })
+  const [lat, lon] = world.geoAt(0, 0)
+  assert.ok(Math.abs(lat - LAT0) < 1e-9 && Math.abs(lon - LON0) < 1e-9)
+  const [south] = world.geoAt(0, 1000)
+  assert.ok(south < LAT0, 'a point 1 km south of the origin came out north of it')
+})
+
+test('a map with no georeference says so rather than answering (0, 0)', () => {
+  assert.equal(regionWorld({ roads: [], buildings: [] }).geoAt(0, 0), null)
+})
+
 test('openWorld puts the focus at scene (0, 0), wherever the bake was centred', async () => {
   // This is the bug the real Ahmedabad bake exposed: its frame origin is the
   // middle of the city's bounding box, so a world opened at city (0, 0) sits

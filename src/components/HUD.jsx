@@ -37,8 +37,11 @@ export default function HUD({
   const streaming = !!world?.streaming
 
   const timeOfDay = env.night ? 'Night' : env.dusk ? 'Dusk' : 'Day'
+  // Live traffic comes in by map tile, so how much of the city is covered is
+  // part of what "live" means: four tiles that matched no arm of this junction
+  // is a simulated scene, and the label says so.
   const sourceLabel =
-    flow.mode === 'live' ? 'TomTom · live'
+    flow.mode === 'live' ? `TomTom · live · ${flow.tiles} tiles`
     : flow.mode === 'simulated' ? 'Simulated flow'
     : 'Connecting…'
 

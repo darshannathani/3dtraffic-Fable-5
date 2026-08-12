@@ -71,6 +71,23 @@ export function cityOf(manifestOrigin, lat, lon) {
   ]
 }
 
+/**
+ * The lat/lon of a city-frame point — the inverse of `cityOf`.
+ *
+ * Everything inside the scene is metres from an origin that MOVES, so the
+ * moment the twin has to talk to anything outside it — live traffic tiles,
+ * a place name, a map link — it has to be able to say where a scene point
+ * actually is on the Earth. Returns null when the map has no georeference to
+ * answer with, which callers must survive rather than plot at (0, 0).
+ */
+export function latLonOf(origin, cityX, cityZ) {
+  if (!origin) return null
+  return [
+    origin.lat - cityZ / MPD_LAT,
+    origin.lon + cityX / mpdLon(origin.lat),
+  ]
+}
+
 const tileKey = (tx, tz) => `${tx},${tz}`
 
 /**
@@ -171,6 +188,11 @@ export class TileWorld {
   /** Scene-frame position of a city-frame point. */
   toScene(x, z) {
     return [x - this.origin[0], z - this.origin[1]]
+  }
+
+  /** Where a SCENE point is on the Earth, as [lat, lon]. */
+  geoAt(x = 0, z = 0) {
+    return latLonOf(this.manifest?.origin, ...this.toCity(x, z))
   }
 
   /**
@@ -484,6 +506,10 @@ export function regionWorld(region) {
     version: 0,
     toCity: (x, z) => [x, z],
     toScene: (x, z) => [x, z],
+    // a region is projected about its own focus, so its city frame IS the
+    // scene frame — but it is still georeferenced, and live traffic has to be
+    // able to ask where the scene is whichever map came back
+    geoAt: (x = 0, z = 0) => latLonOf(region.origin, x, z),
     async ensure() { return { added: [], removed: [] } },
     rebase() { return { dx: 0, dz: 0 } },
     get features() {

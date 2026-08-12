@@ -95,11 +95,22 @@ cp .env.example .env
 ```
 
 Free key: https://developer.tomtom.com/ (Traffic Flow API, free tier).
-The app polls the Flow Segment Data endpoint every 60 s and maps
-`currentSpeed / freeFlowSpeed` onto vehicle target speeds, so the whole
-junction visibly clogs when Vastrapur is congested. Without a key it falls
-back to a time-of-day model (morning/evening Ahmedabad peaks) and the HUD
-shows **SIMULATED FLOW** instead of **TOMTOM · LIVE**.
+
+The app reads TomTom's flow **vector tiles**: one call brings back every road
+in a ~4.5 km square, which is decoded in the browser and held as a field any
+point in the city can be asked about. Each arm of the junction is sampled 200 m
+out along its own centreline — and matched by BEARING, so the answer is that
+arm's carriageway rather than the cross street beside it — and the level maps
+onto vehicle target speeds, so the junction visibly clogs when Ambli Bopal Road
+is congested.
+
+Tiles are only re-fetched once they go stale (150 s), so the quota is set by
+how much city is on screen rather than by how many places the scene wants to
+know about — which is what makes a camera that can travel across Ahmedabad
+affordable. The HUD shows **TOMTOM · LIVE · N TILES**; roads TomTom does not
+cover fall back per arm. With no key at all the whole thing falls back to a
+time-of-day model (morning/evening Ahmedabad peaks) and the HUD shows
+**SIMULATED FLOW**.
 
 ## Controls
 
@@ -201,7 +212,10 @@ the live plan (`16 tiles · 3 full · 5 coarse · 8 far`).
 | `src/components/StreetFurniture.jsx` | Instanced streetlights, live signal heads, bus shelter |
 | `src/components/Lighting.jsx` | Golden-hour sun, hemisphere bounce, procedural sky, dust fog |
 | `src/components/Effects.jsx` | N8AO + Bloom + DoF + grade + vignette |
-| `src/hooks/useTomTomFlow.js` | 60 s TomTom polling with simulated fallback |
+| `src/sim/flow.js` | The city's live traffic as a field: flow tiles in, a reading at any lat/lon out |
+| `src/sim/mvt.js` | Mapbox Vector Tile decoder — the format the flow tiles arrive in |
+| `src/sim/protobuf.js` | The wire-format reader under both that and the `.osm.pbf` bake |
+| `src/hooks/useCityFlow.js` | Keeps the field covering the view, with a simulated fallback |
 
 ## Performance notes
 

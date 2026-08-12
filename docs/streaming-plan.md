@@ -24,6 +24,10 @@ more. What is left is at the bottom, under "Still outstanding".
 | `src/sim/follow.js` | `follow(world, x, z, r)` — the ensure/rebase policy, tested |
 | `src/sim/travel.js` | `PAN_KEYS`, `groundBasis()`, `travelStep()` — how a held key moves the view, tested |
 | `src/sim/routes.js` | `buildRoutes(net)` — driveable lanes for whichever junction |
+| `src/sim/flow.js` | `createFlowField()`, `refreshFlow()`, `armSamplePoints()` — live traffic as a field over the city, tested |
+| `src/sim/mvt.js` | `decodeTile(bytes)` — Mapbox Vector Tiles, which is how flow arrives |
+| `src/sim/protobuf.js` | `Reader` — the wire format under both the flow tiles and the `.osm.pbf` bake |
+| `src/hooks/useCityFlow.js` | `useCityFlow(world, arms)` → `{mode, factor, arms, tiles, sampleAt}` |
 | `src/hooks/useWorld.jsx` | `<WorldProvider>` / `useWorld()` → `{world, generation, network, chunkIndex}` |
 
 Real numbers from the Ahmedabad bake, which sized the constants above:
@@ -124,9 +128,9 @@ becomes: build **per chunk** through `useChunkLayers`, keyed by chunk.
      can see.
 
    Everything the sim used to read at module load now comes from the network it
-   is given: `buildRoutes(net)`, `new TrafficSim(routes, net)`,
-   `useTomTomFlow(arms)`, and the HUD's arm list. Nothing in the render path
-   imports the bundled region any more.
+   is given: `buildRoutes(net)`, `new TrafficSim(routes, net)`, the live flow
+   (see 7), and the HUD's arm list. Nothing in the render path imports the
+   bundled region any more.
 
 5. ~~**Something to travel with**~~ — **done**. The city streamed, and nothing
    could reach it: 877 committed tiles and the only way across them was
@@ -190,6 +194,46 @@ becomes: build **per chunk** through `useChunkLayers`, keyed by chunk.
    4–11% of footprints, which is where each level's share of the budget comes
    from.
 
+7. ~~**Live traffic, by tile**~~ — **done**. The last thing in the app still
+   pinned to one place: `useTomTomFlow` asked the Flow Segment Data endpoint
+   about one point per arm, projected from the `config.js` lat/lon, one HTTP
+   call per point. A twin that can travel needs the traffic to arrive the way
+   the map does — by TILE.
+
+   `sim/flow.js` is the field: TomTom's flow VECTOR tiles, decoded by
+   `sim/mvt.js`, held as road segments in lat/lon that any point can be asked
+   about. One call covers a ~4.5 km square, so the cost is set by how much city
+   is in view rather than by how many questions the scene wants to ask.
+
+   Four things about it are decisions rather than tuning:
+
+   - **Freshness is per tile.** A tile still inside its 150 s life is never
+     re-fetched, so crossing back into one costs nothing, and a round that
+     brings back nothing at all rests for a tile's lifetime instead of
+     retrying every four seconds — a wrong key would otherwise spend 21,600
+     calls a day proving the same thing.
+   - **Two views are covered, not one.** The junction the sim is running at and
+     wherever the camera is. Those are different places once you travel, and
+     the one that must never go dark is the junction: it is what the vehicles
+     on screen are driving on. The camera's view is covered too, because
+     `sampleAt` exists for anything that wants to draw the wider city's flow.
+   - **Frames.** The field is in LAT/LON and everything in the scene is metres
+     from an origin that moves, so `world.geoAt(x, z)` is the join — added to
+     `TileWorld` and to `regionWorld`, since a region is georeferenced too and
+     live traffic must work without a bake. It is the inverse of the `cityOf`
+     that opens the scene on its junction.
+   - **An arm is sampled along its own centreline, and matched by bearing.** A
+     projected point leaves a curved arm within 200 m; and the nearest segment
+     to a junction is as likely to be the cross street as the arm you asked
+     about. Both failures read as "the traffic is fine" over a junction that is
+     not.
+
+   The protobuf reader moved out of `scripts/lib/` into `src/sim/protobuf.js`
+   so the bake and the flow tiles share one decoder rather than having one
+   each. `scripts/test-pbf.mjs` still cross-checks it against mapbox's `pbf`
+   encoder, and `mvt.test.js` does the same for vector tiles — `pbf` stays a
+   devDependency, and nothing the browser loads imports it.
+
 ## Verifying
 
 Not everything needs a picture, and pictures are the expensive way to find
@@ -199,6 +243,23 @@ in a headless run: load the page, hold Shift+W for a few seconds, read
 `.hud-tiles` again, and watch the console. That covers "is the budget being
 spent, and did anything throw while spending it" without a single screenshot.
 Reach for the loop below only for things that are genuinely a LOOK.
+
+**Wait for the readout, don't sleep for it.** How long the world takes to open
+and build a junction is up to swiftshader, and a fixed `waitForTimeout` reads
+`Connecting…` on a slow run and the real answer on a fast one — which looks
+exactly like an intermittent bug in whatever you just changed.
+`waitForFunction` on the text having changed costs nothing and never lies.
+
+**The live flow path can be run without a key.** Build with any
+`VITE_TOMTOM_KEY`, then `page.route('**://api.tomtom.com/**')` and fulfil it
+with a synthetic flow tile. Because vector tile geometry is in TILE units, one
+fixture is a valid answer for every z/x/y, and a grid of roads in four
+orientations at ~100 m spacing guarantees a match whatever the arms' bearings
+are — so the check tests the machinery rather than whether the fixture happened
+to cover the right junction. `.hud-source` then reads `TomTom · live · N
+tiles`, which is the whole path — fetch, decode, project, match, per-arm level
+— proved in a real browser. `src/sim/mvt.test.js` exports the `writeTile()`
+that makes the fixture.
 
 There are no render tests; the rest of correctness is by eye. The loop that
 worked:
@@ -313,6 +374,12 @@ systematic line along a tile boundary is a seam.
   components (`App`, `HUD`, `Keybindings`, `Travel`) with no registry, so grep
   before you add one — and the panel in `Keybindings.jsx` is written by hand,
   so it does not follow on its own.
+- **`pbf.finish()` hands back a VIEW over an oversized buffer.** So
+  `bytes.buffer` in a test stub carries trailing scratch bytes, and the decoder
+  — correctly — refuses the garbage past the end. Copy the view (`bytes
+  .slice().buffer`) if you are faking a `Response`: a real
+  `arrayBuffer()` is exact, so this is only ever a fixture's bug, and it
+  presents as "my decoder is broken".
 - **Never `assert.equal` a network or a world in a test.** They hold the whole
   graph, and node's failure output tries to pretty-print it — the run does not
   fail, it hangs with no output at all. Compare a scalar off them instead.
@@ -337,6 +404,15 @@ the sim is simulating, and the HUD's title with it.
 This used to be theoretical, because nothing could travel far enough to see it.
 It is not any more: `Travel` (below) crosses a kilometre in a couple of seconds,
 so it is now the most visible thing wrong with the streamed city.
+
+**The city's flow is known, and only the junction is drawn with it.** The
+field can answer for any road in view (`flow.sampleAt(x, z)`), but the heatmap
+and the congestion overlay are both built from `sim.routes`, which exist only
+around the anchor. Colouring the streamed streets from the field is now a
+render job rather than a data one — and the thing to watch is cost: `field.at`
+is a linear scan, which is free at five calls a poll and is not free per road
+per frame. That is when it needs a grid index, and the comment in `flow.js`
+says so.
 
 **A rebase repositions the layers one frame late.** `world.rebase()` and the
 camera shift happen in the frame callback; the layer groups are repositioned by

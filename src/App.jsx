@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 import { buildRoutes } from './sim/routes.js'
 import { TrafficSim } from './sim/traffic.js'
-import { useTomTomFlow } from './hooks/useTomTomFlow.js'
+import { useCityFlow } from './hooks/useCityFlow.js'
 import { useEnvironment } from './hooks/useEnvironment.js'
 import { WorldProvider, useWorld } from './hooks/useWorld.jsx'
 
@@ -63,9 +63,11 @@ export default function App() {
 }
 
 function Scene() {
-  const { network } = useWorld()
+  const { world, network } = useWorld()
   const sim = useTrafficSim()
-  const flow = useTomTomFlow(network?.arms)
+  // the world, not just the arms: live traffic arrives by map tile now, so it
+  // needs to know where the scene IS — see hooks/useCityFlow.js
+  const flow = useCityFlow(world, network?.arms)
   const [wx, setWx] = useState('live')
   const env = useEnvironment(wx === 'live' ? null : wx)
 

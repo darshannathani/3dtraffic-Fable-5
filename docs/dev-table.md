@@ -11,7 +11,7 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
 | **3b** | per-tile render lifecycle, disposal, camera drives the world | ✅ done |
 | **3c** | LOD bands, budgeted by tile content | ✅ done — `render/lod.js`, three levels, budget in footprints |
 | **3d** | travelling camera + camera-scoped sim | ✅ done — WASD/arrows travel, touch pans, tiles follow |
-| **3e** | city-scale live traffic via TomTom flow tiles | ❌ not started |
+| **3e** | city-scale live traffic via TomTom flow tiles | ✅ done — `sim/flow.js`, `sim/mvt.js`, `hooks/useCityFlow.js` |
 | **4** | de-hardcode the set pieces (BRTS still declared in `config.js`) | 🟡 partial |
 
 ## Open bugs
@@ -27,6 +27,10 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
    over-merging or 6 is genuinely right for Vakil under a wider bake. This is
    what blocks the bake workflow's `commit_tiles` step from running.
 
+   Note this is about a re-bake, not about what is in the repo: the committed
+   `src/data/osm.json` passes the whole suite, so `npm test` going green here
+   is not evidence that the next bake will.
+
 ## Still outstanding
 
 - **Measure the real graph rebuild** against baked tiles. Every timing quoted
@@ -40,6 +44,38 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
   it is a design decision, not a patch.
 
 ## Done since the table was written
+
+- **3e, live traffic by tile rather than by point.** The twin used to ask
+  TomTom's Flow Segment Data endpoint about one point per arm, projected from
+  the `config.js` lat/lon — a call per place you wanted to know about, and the
+  places were fixed at module load. `sim/flow.js` holds a FIELD instead: flow
+  vector tiles, decoded in the browser, held as road segments in lat/lon that
+  any point can be asked about. One call covers a ~4.5 km square.
+
+  Four decisions in it are worth keeping:
+
+  - **The quota is set by how much CITY is in view**, not by how many
+    questions the scene asks. Tiles are re-fetched only once stale (150 s), so
+    travelling across a tile the field already holds costs nothing, and a round
+    that brings back nothing at all (a wrong key 403ing) buys a rest rather
+    than retrying every four seconds.
+  - **Two views are covered, not one:** the junction the sim is running at AND
+    wherever the camera has travelled to. They are usually the same tile and
+    occasionally are not, and the one that must never go dark is the junction —
+    it is what the vehicles on screen are driving on.
+  - **An arm is sampled along its own centreline** and matched by BEARING. A
+    curved arm leaves its own bearing within 200 m, so the old projected point
+    landed beside the road; and without a bearing the nearest segment to a
+    junction is as likely to be the cross street as the arm you asked about.
+  - **"Live" is a claim about the data.** Arms TomTom does not cover fall back
+    individually, and the HUD only says live when at least one arm is a real
+    reading — four tiles that matched nothing is a simulated scene with an
+    expensive-looking label.
+
+  The wire-format reader moved from `scripts/lib/` to `src/sim/protobuf.js`, so
+  the bake and the flow tiles share one decoder; `scripts/test-pbf.mjs` still
+  cross-checks it against mapbox's encoder, and `mvt.test.js` now does the same
+  for vector tiles. 68 new tests.
 
 - **3c, LOD budgeted by tile content.** `src/render/lod.js` decides how much
   detail each resident chunk is worth, and every renderer coarsens the same
