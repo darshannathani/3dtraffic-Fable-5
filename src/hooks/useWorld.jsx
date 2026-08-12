@@ -5,6 +5,7 @@ import { openWorld } from '../sim/tiles.js'
 import { follow } from '../sim/follow.js'
 import { createChunkIndex } from '../sim/buildings.js'
 import { createNetwork } from '../sim/network.js'
+import { JUNCTION } from '../config.js'
 import region from '../data/osm.json' with { type: 'json' }
 
 /**
@@ -63,7 +64,11 @@ export function WorldProvider({ radius = 900, children }) {
 
   useEffect(() => {
     let live = true
-    openWorld({ region })
+    // The focus matters only for a CITY bake: it puts (0, 0) at the middle of
+    // its bounding box, which for Ahmedabad is 9.5 km from the junction this
+    // twin is about — open there and the HUD says Vakil Bridge over a render
+    // of Ashram Road. A region is baked around its focus already.
+    openWorld({ region, focus: { lat: JUNCTION.lat, lon: JUNCTION.lon } })
       .then(async world => {
         if (!live) return
         await world.ensure(0, 0, radius)

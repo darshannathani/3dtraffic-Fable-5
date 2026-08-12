@@ -15,7 +15,9 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-import { TileWorld, tilesInRange, regionWorld, openWorld, NEAR_RADIUS } from './tiles.js'
+import {
+  TileWorld, tilesInRange, regionWorld, openWorld, cityOf, NEAR_RADIUS,
+} from './tiles.js'
 import { follow, REBASE_R } from './follow.js'
 import { writeSimplePbf } from '../../scripts/lib/make-test-pbf.mjs'
 
@@ -617,4 +619,67 @@ test('rebasing while following still loads the tiles around the camera', async (
 
 test('following a world that has not opened is a no-op, not a crash', async () => {
   assert.deepEqual(await follow(null, 0, 0, 600), { shift: null, added: [], removed: [] })
+})
+
+// ── opening on the junction, not on the middle of the bake ────────────
+
+test('a lat/lon projects into the city frame the way the bake does', async () => {
+  const manifest = JSON.parse(readFileSync(join(tilesDir, 'manifest.json'), 'utf8'))
+  // the fixture is baked symmetrically about LAT0/LON0, so its own origin is
+  // city (0, 0) and a point 1 km east lands at x = 1000
+  const [ox, oz] = cityOf(manifest.origin, LAT0, LON0)
+  assert.ok(Math.abs(ox) < 1 && Math.abs(oz) < 1, `the bake origin projected to ${ox}, ${oz}`)
+  const [x, z] = cityOf(manifest.origin, latOf(500), lonOf(1000))
+  assert.ok(Math.abs(x - 1000) < 1, `1 km east projected to x = ${x.toFixed(0)}`)
+  assert.ok(Math.abs(z - 500) < 1, `500 m south projected to z = ${z.toFixed(0)}`)
+})
+
+test('a missing manifest origin projects to the origin rather than NaN', () => {
+  assert.deepEqual(cityOf(null, 23, 72), [0, 0])
+})
+
+test('openWorld puts the focus at scene (0, 0), wherever the bake was centred', async () => {
+  // This is the bug the real Ahmedabad bake exposed: its frame origin is the
+  // middle of the city's bounding box, so a world opened at city (0, 0) sits
+  // 9.5 km from the junction the scene is titled after.
+  const focus = { lat: latOf(1200), lon: lonOf(-1500) }
+  const world = await openWorld({ region: null, focus, fetchImpl: fakeFetch(tilesDir) })
+  assert.equal(world.streaming, true)
+
+  const [cx, cz] = world.toCity(0, 0)
+  assert.ok(Math.abs(cx - -1500) < 1, `scene (0,0) is at city x = ${cx.toFixed(0)}`)
+  assert.ok(Math.abs(cz - 1200) < 1, `scene (0,0) is at city z = ${cz.toFixed(0)}`)
+
+  // and the tiles it loads are the ones around THERE
+  await world.ensure(0, 0, 600)
+  for (const key of world.residentTiles) {
+    const [tx, tz] = key.split(',').map(Number)
+    const near = Math.hypot(
+      Math.max(tx * world.size, Math.min(cx, (tx + 1) * world.size)) - cx,
+      Math.max(tz * world.size, Math.min(cz, (tz + 1) * world.size)) - cz,
+    )
+    assert.ok(near <= 600 * 1.4 + 1e-6, `tile ${key} is ${near.toFixed(0)} m from the focus`)
+  }
+})
+
+test('no focus still opens at the bake origin, as it always did', async () => {
+  const world = await openWorld({ region: null, fetchImpl: fakeFetch(tilesDir) })
+  assert.deepEqual(world.origin, [0, 0])
+})
+
+test('an explicit origin still wins over the focus', async () => {
+  const world = await openWorld({
+    region: null, focus: { lat: latOf(1200), lon: lonOf(-1500) },
+    origin: [42, 7], fetchImpl: fakeFetch(tilesDir),
+  })
+  assert.deepEqual(world.origin, [42, 7])
+})
+
+test('a region ignores the focus — it is already baked around it', async () => {
+  const region = JSON.parse(readFileSync(join(dir, 'region.json'), 'utf8'))
+  const world = await openWorld({
+    region, focus: { lat: latOf(1200), lon: lonOf(-1500) }, fetchImpl: null,
+  })
+  assert.equal(world.streaming, false)
+  assert.deepEqual(world.origin, [0, 0])
 })

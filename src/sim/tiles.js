@@ -49,6 +49,28 @@ export const NEAR_RADIUS = 500
 /** The single chunk key a non-streaming region reports. */
 export const REGION_CHUNK = 'region'
 
+// The bake's projection, which the manifest's `origin` is the reference for.
+// Kept identical to `projector()` in scripts/build-osm.mjs — if the two ever
+// disagree the scene lands somewhere else entirely.
+const MPD_LAT = 111_320
+const mpdLon = lat => 111_320 * Math.cos((lat * Math.PI) / 180)
+
+/**
+ * Where a lat/lon sits in a bake's CITY frame.
+ *
+ * A city bake puts (0, 0) at the middle of its bounding box, not at the
+ * junction the twin is about: for Ahmedabad those are 9.5 km apart, so a scene
+ * that opens at city (0, 0) opens on Ashram Road with a HUD that says Vakil
+ * Bridge. This is what converts the focus we actually want into that frame.
+ */
+export function cityOf(manifestOrigin, lat, lon) {
+  if (!manifestOrigin) return [0, 0]
+  return [
+    (lon - manifestOrigin.lon) * mpdLon(manifestOrigin.lat),
+    -(lat - manifestOrigin.lat) * MPD_LAT,
+  ]
+}
+
 const tileKey = (tx, tz) => `${tx},${tz}`
 
 /**
@@ -388,18 +410,27 @@ export class TileWorld {
  * `public/osm/`, and must keep working — so a missing manifest is a normal
  * outcome, not a failure, and the caller gets a region world with the same
  * surface. `world.streaming` says which one came back.
+ *
+ * `focus` is the lat/lon the scene should sit at. A REGION is baked around its
+ * focus already, so scene (0, 0) is the junction and there is nothing to do; a
+ * CITY is baked around the middle of its bounding box, so the origin has to be
+ * moved onto the focus or the twin opens nine kilometres away from its own
+ * title.
  */
 export async function openWorld({
   base = '/osm',
   region,
+  focus = null,
   fetchImpl = globalThis.fetch,
-  origin = [0, 0],
+  origin = null,
 } = {}) {
   if (fetchImpl) {
     try {
-      const tiled = await TileWorld.open(fetchLoader(base, fetchImpl), { origin })
+      const tiled = await TileWorld.open(fetchLoader(base, fetchImpl), { origin: [0, 0] })
       if (tiled) {
         tiled.streaming = true
+        tiled.origin = origin
+          ?? (focus ? cityOf(tiled.manifest.origin, focus.lat, focus.lon) : [0, 0])
         return tiled
       }
     } catch (err) {
