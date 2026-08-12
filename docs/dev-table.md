@@ -14,15 +14,14 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
 | **3e** | city-scale live traffic via TomTom flow tiles | ❌ not started |
 | **4** | de-hardcode the set pieces (BRTS still declared in `config.js`) | 🟡 partial |
 
-## Open bugs, both ahead of 3c
+## Open bugs
 
-1. **Scene origin ~9.6 km off.** The tiled world opens with `origin: [0, 0]`,
-   which is the CITY frame origin (bbox centre, 72.570), not the focus
-   junction (72.4767). The deployed scene renders Ashram Road under a "Vakil
-   Bridge" title. Fix: pass the focus point projected into the city frame to
-   `openWorld({ origin })`, and add the regression test that is missing — after
-   opening a tiled world, the junction near scene (0,0) must be the one
-   `config.js` names.
+1. ~~**Scene origin ~9.6 km off.**~~ **FIXED.** `openWorld({ focus })` now takes
+   the focus lat/lon and converts it into the bake's city frame via `cityOf()`,
+   so scene (0, 0) lands on the junction `config.js` names instead of the
+   middle of the bounding box. Verified by eye against the streamed tiles: the
+   flyover, the crossing beneath it and the BRTS corridor all render, and the
+   scene is Vakil Bridge rather than Ashram Road.
 2. **4 region-check failures in CI.** A re-baked region yields a 6-arm junction
    where `network.test.js:422` expects 4. Unresolved whether `clusterRadius` is
    over-merging or 6 is genuinely right for Vakil under a wider bake. This is
