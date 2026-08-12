@@ -488,6 +488,29 @@ function clusterNodes(nodeIds, nodes, radius) {
 }
 
 /**
+ * The road classes the bake keeps, and therefore every class the renderer can
+ * be handed. Footways, cycleways and paths are not here: they triple the way
+ * count and nothing in the scene uses them.
+ *
+ * This lives beside the other per-class tables, and both `scripts/build-osm.mjs`
+ * and `render/roadworks.js` read it, because the two drifting apart is a silent
+ * hole in the map: the bake kept `trunk` and `motorway` while the renderer had
+ * no width for them, so 283 km of the city's biggest roads — the arterials, the
+ * ones you actually navigate by — were baked, streamed, and drawn by nothing.
+ * A road class the renderer has never heard of must come out narrow, not
+ * invisible.
+ */
+export const ROAD_CLASSES = new Set([
+  'motorway', 'motorway_link',
+  'trunk', 'trunk_link',
+  'primary', 'primary_link',
+  'secondary', 'secondary_link',
+  'tertiary', 'tertiary_link',
+  'unclassified', 'residential', 'living_street',
+  'service', 'road', 'track', 'busway',
+])
+
+/**
  * How important a road is, for picking the junction a scene is built around
  * and for ordering arms. Higher is bigger.
  */

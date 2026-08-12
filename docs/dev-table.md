@@ -16,6 +16,33 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
 
 ## Open bugs
 
+0. ~~**Roads ended in mid-block, everywhere in the city.**~~ **FIXED.** Three
+   filters in `addMinorGrid` each dropped roads silently, and together they left
+   **2% of the mapped network on screen** (measured over the 16 baked tiles
+   around the scene origin: 5.2 km drawn of 258 km):
+
+   - `clipToRadius(r.pts, workR)` clipped the whole grid to a **330 m disc about
+     the scene origin** — a fog cull that made sense when the bundled region was
+     one chunk, and that in a streamed city drew a small circle of streets around
+     the camera and nothing past it. 233 km.
+   - The set pieces' roads were skipped **by name, at every distance**, while the
+     set pieces themselves stop at the working radius — so SP Ring Road and Ambli
+     Bopal Road simply stopped 330 m out. 14 km.
+   - `MINOR_HALF` had **no entry for `trunk`, `motorway` or the link classes**, so
+     the lookup returned undefined and the road was skipped. 283 km across the
+     whole bake — the arterials, the roads you navigate by.
+
+   Now 98.4% of the same 258 km is drawn. The grid is bounded by its chunk and
+   nothing else; `outsideRadius()` hands it the stretch the set pieces do not
+   reach, cut at the circle so the two abut; and `ROAD_CLASSES` lives once in
+   `sim/graph.js`, read by both the bake and the renderer, with a test asserting
+   every class the bake keeps has a width. Cost is nil — the heaviest tile in the
+   bake is 14k vertices in one merged mesh.
+
+   **Still flat:** a bridge outside the deck's reach is drawn as a raised strip,
+   not a deck on piers. Better than the hole it replaces, but a flyover across
+   the city still reads as a road that happens to be 45 cm up.
+
 1. ~~**Scene origin ~9.6 km off.**~~ **FIXED.** `openWorld({ focus })` now takes
    the focus lat/lon and converts it into the bake's city frame via `cityOf()`,
    so scene (0, 0) lands on the junction `config.js` names instead of the

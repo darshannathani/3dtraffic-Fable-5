@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { DECK_HALF, clipToRadius, plLength, resample } from '../sim/network.js'
+import { DECK_HALF, plLength, resample } from '../sim/network.js'
 import { useWorld } from '../hooks/useWorld.jsx'
 import { useChunkLayers } from '../render/useChunkLayers.js'
 import {
-  MINOR_HALF, RENDERED_RE, SVC_HALF, SVC_NB, SVC_SB,
-  itemsIn, ribbonRuns, roadPlan,
+  RENDERED_RE, SVC_HALF, SVC_NB, SVC_SB,
+  itemsIn, minorHalf, outsideRadius, ribbonRuns, roadPlan,
 } from '../render/roadworks.js'
 
 /**
@@ -241,17 +241,35 @@ function addRibbon(layer, samples, mat, bounds, opts) {
  * while the through routes — the thing that reads as a city from above —
  * survive to the last band.
  */
-function addMinorGrid(layer, roads, mat, workR, minLength) {
+function addMinorGrid(layer, roads, mat, net, minLength) {
   const geos = []
+  // Where the set pieces stop and this has to carry on. No network — the
+  // region has no junction — means nothing is drawn twice, so nothing is cut.
+  const reach = net?.setPieceR ?? { arm: 0, deck: 0 }
+  const focus = net?.focus ?? [0, 0]
+
   for (const r of roads) {
-    if (r.bridge) continue
-    if (RENDERED_RE.test(r.name || '')) continue
-    const half = MINOR_HALF[r.cls]
-    if (!half) continue
-    // Sits a touch lower than the detailed ribbons so overlaps never flicker.
-    const clipped = clipToRadius(r.pts, workR)
-    if (clipped.length < 2 || plLength(clipped) < minLength) continue
-    geos.push(polyRibbon(resample(clipped, 6), half, 0.015))
+    const half = minorHalf(r.cls)
+
+    // The set pieces draw a few roads in detail — but only near the junction,
+    // and this used to skip them by NAME everywhere, so past the working
+    // radius the arterial stopped dead. Draw the stretch they do not reach.
+    //
+    // This is also where the whole grid used to be clipped to `workR` about
+    // the scene origin: a 330 m disc of streets in a city streamed a kilometre
+    // at a time, which threw away 98% of the mapped network and cut every road
+    // that crossed the circle. A chunk's bounds are the only limit it needs.
+    const parts = RENDERED_RE.test(r.name || '')
+      ? outsideRadius(r.pts, r.bridge ? reach.deck : reach.arm, focus)
+      : [r.pts]
+
+    for (const pts of parts) {
+      if (pts.length < 2 || plLength(pts) < minLength) continue
+      // Flat, and a touch lower than the detailed ribbons so overlaps never
+      // flicker. A bridge sits above the road it crosses — it has no deck or
+      // piers out here, but a raised strip beats a hole in the route.
+      geos.push(polyRibbon(resample(pts, 6), half, r.bridge ? 0.45 : 0.015))
+    }
   }
   if (!geos.length) return
   const merged = mergeGeometries(geos, false)
@@ -275,7 +293,7 @@ export default function Roads({ env }) {
 
   const root = useChunkLayers(useCallback((features, layer, { bounds, lod }) => {
     const { geo, mat } = shared
-    addMinorGrid(layer, features.roads ?? [], mat.minor, network?.workR ?? Infinity, lod.minRoad)
+    addMinorGrid(layer, features.roads ?? [], mat.minor, network, lod.minRoad)
     if (!plan) return
 
     // ── the elevated structure ──

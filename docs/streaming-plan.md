@@ -378,6 +378,30 @@ systematic line along a tile boundary is a seam.
   Per tile it is fine; over a whole city it is not. Keep it per tile — and
   build it once per chunk, via `useWorld().chunkIndex(key)`, not once per
   component.
+- **A radius that made sense for a region amputates a city.** The minor street
+  grid clipped every road to `clipToRadius(r.pts, workR)` — a 330 m disc about
+  the SCENE ORIGIN. In the one-chunk bundled region that was a sensible fog
+  cull. In a city streamed a kilometre at a time it drew a small disc of streets
+  around the camera and nothing beyond, cutting every road that crossed the
+  circle: measured against the real bake, **2% of the mapped network reached the
+  screen**. Chunk bounds are the only limit the grid needs. When something is
+  scoped to a radius, ask what that radius meant before streaming.
+- **Skipping by NAME what is drawn by POSITION.** The grid also skipped the set
+  pieces' roads by a name regex, at every distance, while the set pieces stop at
+  the network's working radius. So the arterial the scene is built around ran
+  out in mid-block with nothing to carry it on. `outsideRadius()` gives the grid
+  exactly the stretch the set pieces do not reach, cut at the circle rather than
+  at the next sample, so the two abut. `net.setPieceR` is how far they reach —
+  ask it rather than assuming `workR`, because the deck reaches further than the
+  arms do.
+- **A lookup table that silently returns undefined.** `MINOR_HALF[r.cls]` had no
+  row for `trunk`, `motorway` or any of the five link classes, and the miss was
+  a `continue` — 283 km of the bake's biggest roads drawn by nothing, with no
+  error and nothing to see except an absence. The class list now lives once, in
+  `sim/graph.js` as `ROAD_CLASSES`, read by both the bake and the renderer, and
+  a test asserts every class the bake keeps has a width. `minorHalf(cls)` falls
+  back rather than returning undefined: a road the bake thought worth keeping is
+  worth drawing narrow, never worth dropping.
 - **Two modules answering the same question is worse than either answer.** The
   transit corridor was declared by bearing in `config.js`, read by `routes.js`,
   and quietly ignored by `roadworks.js`, which used its own rule (the east arm).

@@ -34,6 +34,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readOsmPbf, NodeStore } from './lib/osm-pbf.mjs'
+import { ROAD_CLASSES } from '../src/sim/graph.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const repo = join(__dirname, '..')
@@ -103,19 +104,9 @@ Bake city geometry from an .osm.pbf extract.
 
 // ── what we keep ──────────────────────────────────────────────────────
 
-/**
- * Road classes worth rendering or driving. Footways, cycleways and paths are
- * dropped: they triple the way count and nothing in the scene uses them yet.
- */
-const ROAD_CLASSES = new Set([
-  'motorway', 'motorway_link',
-  'trunk', 'trunk_link',
-  'primary', 'primary_link',
-  'secondary', 'secondary_link',
-  'tertiary', 'tertiary_link',
-  'unclassified', 'residential', 'living_street',
-  'service', 'road', 'track', 'busway',
-])
+// Road classes worth rendering or driving: `ROAD_CLASSES`, imported from
+// `src/sim/graph.js` so the bake and the renderer cannot disagree about what a
+// road is. See the note there — they did, and it cost 283 km of trunk road.
 
 const MPD_LAT = 111_320
 const mpdLon = lat => 111_320 * Math.cos((lat * Math.PI) / 180)

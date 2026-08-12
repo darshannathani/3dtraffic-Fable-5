@@ -40,6 +40,13 @@ export const DECK_HALF = 10.5
 /** How far from JC we build geometry. Beyond this the fog takes over. */
 export const WORK_R = 330
 
+/**
+ * How much further than the arms the DECK is assembled, as a multiple of
+ * `workR`. A flyover's ramps start well outside the junction, so the bridge
+ * edges are gathered from a wider circle than the arms are walked over.
+ */
+export const BRIDGE_REACH = 1.6
+
 /** Length of the approach ramps at each end of an elevated deck (m). */
 const RAMP = 140
 
@@ -344,7 +351,7 @@ export function createNetwork(source = {}, {
    * asking it is both correct and the only thing that survives tiling.
    */
   const bridgeWays = graph.edges.filter(e =>
-    e.bridge && levelOf(e) > 0 && e.pts.some(p => fromJC(p) < workR * 1.6))
+    e.bridge && levelOf(e) > 0 && e.pts.some(p => fromJC(p) < workR * BRIDGE_REACH))
 
   const hasBridge = bridgeWays.length > 0
 
@@ -388,6 +395,18 @@ export function createNetwork(source = {}, {
     JC: new THREE.Vector3(fx, 0, fz),
     focus: [fx, fz],
     workR,
+
+    /**
+     * How far the SET PIECES reach from JC, so the minor street grid knows
+     * where it has to take over.
+     *
+     * Without this the grid skipped the set pieces' roads by NAME, at every
+     * distance, while the set pieces stopped at `workR` — so the arterial the
+     * scene is built around ended in mid-block and the rest of it, kilometres
+     * of it, was drawn by nothing at all. The arms are walked out to `workR`;
+     * the deck is gathered from further out, because its ramps are.
+     */
+    setPieceR: { arm: workR, deck: workR * BRIDGE_REACH },
 
     graph,
     junction,

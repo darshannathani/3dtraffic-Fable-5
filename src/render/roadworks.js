@@ -79,17 +79,43 @@ export const stationAt = (armLen) => Math.min(88, Math.max(40, armLen * 0.55))
  * The rest of the mapped street grid — the lanes behind the complexes, Gala
  * Gymkhana Rd, the society roads. Without these, buildings that face a minor
  * road (like SATYAMEV ELITE) float in empty ground.
+ *
+ * It has to cover EVERY class the bake keeps. It did not: `trunk`, `motorway`
+ * and the five link classes had no entry, so `MINOR_HALF[r.cls]` came back
+ * undefined and the road was skipped — 283 km of the city's biggest roads,
+ * baked and streamed and then drawn by nothing at all. `roadworks.test.js`
+ * checks this against `ROAD_CLASSES` now, because the failure is an ABSENCE
+ * and nothing about it is visible until you go looking for a highway.
  */
 export const MINOR_HALF = {
+  motorway: 10,
+  trunk: 9,
   primary: 8,
   secondary: 7,
   tertiary: 6.5,
   unclassified: 4.5,
+  busway: 3.5,
+  road: 4.5,
   residential: 3.2,
   living_street: 2.8,
   service: 2.6,
   track: 2,
+  // slip roads: one lane, whatever they connect
+  motorway_link: 3.6,
+  trunk_link: 3.6,
+  primary_link: 3.4,
+  secondary_link: 3.2,
+  tertiary_link: 3.2,
 }
+
+/**
+ * Half-width for a class, narrow rather than nothing for one we do not know.
+ *
+ * Reaching into `MINOR_HALF` directly is what let a whole class of road
+ * disappear on a missing key. A road the bake thought worth keeping is worth
+ * drawing, even if this table has not caught up with it.
+ */
+export const minorHalf = cls => MINOR_HALF[cls] ?? MINOR_HALF.residential
 
 /** Already rendered as detailed ribbons by the set pieces below. */
 export const RENDERED_RE = /sardar\s*patel\s*ring|vakil\s*saheb|ambli\s*bopal/i
@@ -133,6 +159,64 @@ export function alongCurve(curve, offset, step, { from = 0, to = null, y = 0.06,
     ry: s.ry,
     s: s.s,
   }))
+}
+
+/**
+ * The runs of a polyline that lie OUTSIDE a radius — the inverse of
+ * `clipToRadius`, and the reason it exists.
+ *
+ * The set pieces draw a few named roads in detail, so the minor grid skipped
+ * those names — everywhere, at every distance, while the set pieces only ever
+ * reach the network's working radius. Past that radius the arterial simply
+ * stopped, mid-block, with nothing to carry it on. This gives the grid the
+ * parts the set pieces do not cover, so a road is detailed near the junction,
+ * plain further out, and continuous across the join.
+ *
+ * The cut is made where the polyline CROSSES the circle, not at the first
+ * sample beyond it, or the two would be a sample's spacing apart and the join
+ * would be the very gap this is closing.
+ */
+export function outsideRadius(pts, r, centre = [0, 0]) {
+  if (!pts || pts.length < 2) return []
+  if (!(r > 0)) return [pts]
+
+  const [cx, cz] = centre
+  const distTo = p => Math.hypot(p[0] - cx, p[1] - cz)
+
+  /** Where the segment a→b crosses the circle, interpolated on distance. */
+  const crossing = (a, b, da, db) => {
+    const span = da - db
+    const t = Math.abs(span) < 1e-9 ? 0.5 : Math.max(0, Math.min(1, (da - r) / span))
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  }
+
+  const runs = []
+  let run = []
+  const flush = () => { if (run.length >= 2) runs.push(run); run = [] }
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]
+    const b = pts[i + 1]
+    const da = distTo(a)
+    const db = distTo(b)
+    const aOut = da >= r
+    const bOut = db >= r
+
+    if (aOut && bOut) {
+      if (!run.length) run.push(a)
+      run.push(b)
+    } else if (aOut) {
+      if (!run.length) run.push(a)
+      run.push(crossing(a, b, da, db))
+      flush()
+    } else if (bOut) {
+      flush()
+      run = [crossing(a, b, da, db), b]
+    }
+    // both inside: the set pieces have this stretch
+  }
+  flush()
+  return runs
 }
 
 /** The items of a list that belong to this chunk. */

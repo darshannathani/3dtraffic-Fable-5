@@ -12,9 +12,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { crossSection, itemsIn, ribbonRuns, roadPlan, walk } from './roadworks.js'
+import {
+  MINOR_HALF, crossSection, itemsIn, minorHalf, outsideRadius, ribbonRuns, roadPlan, walk,
+} from './roadworks.js'
 import { inBounds } from './scatter.js'
-import { createNetwork } from '../sim/network.js'
+import { createNetwork, plLength } from '../sim/network.js'
+import { ROAD_CLASSES } from '../sim/graph.js'
 import osm from '../data/osm.json' with { type: 'json' }
 
 const net = createNetwork(osm, { required: true })
@@ -275,4 +278,105 @@ test('the station sits on its arm, clear of the junction and short of the end', 
   const len = net.armCurve(plan.mainIndex).getLength()
   assert.ok(d > 30, `the station is ${d.toFixed(0)} m out, inside the junction box`)
   assert.ok(d < len, 'the station is past the end of its own arm')
+})
+
+// ── where the grid takes over from the set pieces ─────────────────────
+//
+// The minor grid skipped the set pieces' roads by NAME, at every distance,
+// while the set pieces only ever reach the network's working radius. So the
+// arterial the whole scene is built around stopped in mid-block and nothing
+// drew the rest of it. `outsideRadius` is the join.
+
+test('a road crossing the circle is cut at the circle, not at a sample', () => {
+  // straight line through the origin, sampled every 100 m
+  const pts = []
+  for (let x = -1000; x <= 1000; x += 100) pts.push([x, 0])
+  const runs = outsideRadius(pts, 330)
+  assert.equal(runs.length, 2, 'a line through the middle makes two runs')
+
+  for (const run of runs) {
+    for (const p of run) {
+      assert.ok(Math.hypot(p[0], p[1]) >= 330 - 1e-6,
+        `a sample at ${p[0]} is inside the set pieces' reach`)
+    }
+  }
+  // the inner end of each run sits ON the circle, not at the 400 m sample
+  const inner = runs.map(r => Math.min(...r.map(p => Math.abs(p[0]))))
+  for (const d of inner) {
+    assert.ok(Math.abs(d - 330) < 1e-6, `the cut landed at ${d.toFixed(1)} m, not 330 m`)
+  }
+})
+
+test('the two halves plus the covered middle account for the whole road', () => {
+  const pts = []
+  for (let x = -1000; x <= 1000; x += 100) pts.push([x, 0])
+  const drawn = outsideRadius(pts, 330).reduce((n, r) => n + plLength(r), 0)
+  // 2000 m of road, 660 m of it inside the circle the set pieces cover
+  assert.ok(Math.abs(drawn - (2000 - 660)) < 1e-6, `${drawn.toFixed(1)} m drawn`)
+})
+
+test('a road that never comes near is kept whole, in one piece', () => {
+  const pts = [[5000, 5000], [5100, 5000], [5200, 5000]]
+  const runs = outsideRadius(pts, 330)
+  assert.equal(runs.length, 1)
+  assert.deepEqual(runs[0], pts)
+})
+
+test('a road wholly inside the set pieces is left to them', () => {
+  assert.deepEqual(outsideRadius([[0, 0], [50, 0], [100, 0]], 330), [])
+})
+
+test('no reach means nothing is cut — a region has no set pieces to clash with', () => {
+  const pts = [[0, 0], [100, 0]]
+  assert.deepEqual(outsideRadius(pts, 0), [pts])
+})
+
+test('a run is always drawable, and never a single point', () => {
+  const pts = []
+  for (let a = 0; a < 40; a++) pts.push([Math.cos(a / 6) * (100 + a * 25), Math.sin(a / 6) * (100 + a * 25)])
+  for (const r of [50, 200, 330, 700, 1200]) {
+    for (const run of outsideRadius(pts, r)) {
+      assert.ok(run.length >= 2, `a one-point run at r=${r} makes no triangles`)
+    }
+  }
+})
+
+test('the cut is measured from the junction, not from the scene origin', () => {
+  // the two are the same only until the world rebases
+  const pts = []
+  for (let x = -1000; x <= 1000; x += 100) pts.push([x, 0])
+  const atOrigin = outsideRadius(pts, 330).reduce((n, r) => n + plLength(r), 0)
+  const offset = outsideRadius(pts, 330, [900, 0]).reduce((n, r) => n + plLength(r), 0)
+  assert.notEqual(atOrigin, offset, 'the centre made no difference')
+  // the circle now hangs off the end of the road, so less of it is covered
+  assert.ok(offset > atOrigin)
+})
+
+// ── the width table has to cover the bake ─────────────────────────────
+
+test('every road class the bake keeps has a width to draw it at', () => {
+  // The bake kept `trunk` and `motorway`; MINOR_HALF had no entry for either,
+  // so `MINOR_HALF[r.cls]` was undefined and the road was skipped. 283 km of
+  // the city's biggest roads were baked, streamed, and drawn by nothing —
+  // which is invisible until you go looking for a highway.
+  for (const cls of ROAD_CLASSES) {
+    assert.ok(MINOR_HALF[cls] > 0, `the bake keeps ${cls} and the grid cannot draw it`)
+  }
+})
+
+test('an unknown class comes out narrow rather than invisible', () => {
+  assert.ok(minorHalf('some_class_added_later') > 0)
+  assert.equal(minorHalf('trunk'), MINOR_HALF.trunk)
+})
+
+test('a bigger road class is drawn wider', () => {
+  const wider = (a, b) => assert.ok(minorHalf(a) > minorHalf(b), `${a} is not wider than ${b}`)
+  wider('motorway', 'trunk')
+  wider('trunk', 'primary')
+  wider('primary', 'secondary')
+  wider('secondary', 'tertiary')
+  wider('tertiary', 'residential')
+  wider('residential', 'track')
+  // a slip road is one lane, whatever it connects
+  assert.ok(minorHalf('motorway_link') < minorHalf('primary'))
 })
