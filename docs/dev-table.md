@@ -74,6 +74,51 @@ Where the Ahmedabad expansion stands. Update this when a step changes state.
    `src/data/osm.json` passes the whole suite, so `npm test` going green here
    is not evidence that the next bake will.
 
+## Done since the table was written (continued)
+
+- **The city's names are on the city.** 1,217 of the bake's 108,282 footprints
+  carry a name from OSM — societies, hotels, complexes, the things you navigate
+  by — and exactly one was ever drawn: SATYAMEV ELITE, matched by string, with a
+  board and a texture built once for that one building.
+
+  Every named footprint a chunk draws now gets a rooftop board, SATYAMEV ELITE
+  among them rather than instead of them. The cost of doing that naively is a
+  canvas texture and a draw call per board, and the worst tile in the bake has
+  158 named footprints, so a chunk bakes ONE atlas — a row per name — and merges
+  every board into ONE geometry whose UVs point into it. Forty boards cost what
+  one costs.
+
+  Three decisions in it:
+
+  - **The atlas row is the risky part, so it is the tested part.** A canvas is
+    painted top-down and a texture's `v` runs bottom-up, so counting rows the
+    same way in both puts a real name, crisply rendered, on the wrong building —
+    a failure with nothing about it that looks broken. `render/nameboards.js`
+    holds the arithmetic and `nameboards.test.js` checks that each row reads
+    exactly the strip its text was drawn into, that rows neither overlap nor
+    leave a gap, and that they tile the whole atlas.
+  - **A plane, not a box.** A box maps the same row onto its top face, and this
+    scene is usually looked at from above — the name would be smeared across the
+    roof of its own sign. Two planes back to back, each its own front face,
+    because `DoubleSide` would give the back one mirrored text.
+  - **A sign is bolted to a roof, not a marker that spins.** Boards run along the
+    footprint's longest wall, so they read from the street the building fronts
+    onto. Only footprints the chunk actually extruded get one — a board over a
+    footprint the detail level culled is a sign floating in the air — and they
+    are taken biggest-first and capped at 32, so a dense tile letters its
+    landmarks rather than whichever names sorted first.
+
+- **The HUD can be put away, by key and by thumb.** Two separate faults:
+
+  - **`H` never worked.** It toggled `.hud--wallpaper` correctly the whole time;
+    the class did nothing, because `.hud-dock` carries `animation: hudIn … both`
+    and an animation's fill state outranks a plain declaration in the cascade.
+    The hide rule was being written and immediately overruled.
+  - **A phone has no `H`.** There was a way back IN by touch — the "Show panel"
+    button — and no way out. The panel now carries a dismiss chevron, 40 px of
+    thumb on a coarse pointer, and the keyboard hints (`hold K for keys · H to
+    hide`) hide themselves there, since they name keys that do not exist.
+
 ## Still outstanding
 
 - **Measure the real graph rebuild** against baked tiles. Every timing quoted

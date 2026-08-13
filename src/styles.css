@@ -188,7 +188,9 @@ html, body, #root, .app {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 1px 6px 9px;
+  /* the dismiss chevron floats over this row's right end — leave it the room
+     it needs, or on a phone the weather runs underneath it */
+  padding: 1px 40px 9px 6px;
 }
 .hud-source {
   display: flex;
@@ -365,6 +367,63 @@ html, body, #root, .app {
   cursor: pointer;
 }
 .hud-show:hover { background: rgba(30, 27, 24, 0.62); color: #fff; }
+
+/* the chevron that puts the panel away — the touch equivalent of H */
+.hud-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 34px of visible button, but a 44px hit area: the smallest target a thumb
+     can be asked for, and this one sits beside the weather control */
+  width: 34px;
+  height: 34px;
+  margin: -5px;
+  padding: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.18s ease, background 0.18s ease;
+}
+.hud-dismiss svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hud-dismiss:hover,
+.hud-dismiss:focus-visible {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* ── touch ───────────────────────────────────────────────────────────
+   No keyboard behind the pointer, so the keyboard hints name keys that do
+   not exist. The chevron above is the way out, and it gets bigger and more
+   obviously tappable in exchange. */
+@media (hover: none) and (pointer: coarse) {
+  .hud-foot { display: none; }
+  .hud-dismiss {
+    top: 6px;
+    right: 6px;
+    width: 40px;
+    height: 40px;
+    opacity: 0.85;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .hud-dismiss svg { width: 22px; height: 22px; }
+  /* the way back in wants to be a thumb-sized target too */
+  .hud-show { padding: 14px 22px; font-size: 12px; }
+}
 .hud-show .dot {
   width: 7px;
   height: 7px;
@@ -372,13 +431,20 @@ html, body, #root, .app {
   background: var(--accent);
 }
 
-/* wallpaper mode ("W"): the render alone, with the title as its caption */
+/* wallpaper mode ("H"): the render alone, with the title as its caption */
 .hud--wallpaper .hud-dock,
 .hud--wallpaper .hud-credit {
   opacity: 0;
   transform: translate(-50%, 8px);
   pointer-events: none;
 }
+/* The entry animation is declared with `fill-mode: both`, so its final
+   keyframe (opacity 1) KEEPS APPLYING after it finishes — and an animation
+   outranks a plain declaration in the cascade, so the rule above lost and the
+   panel never went away. H toggled the class correctly the whole time; the
+   class simply had no effect. Cancelling the animation hands control back to
+   the declaration, and to the transition below. */
+.hud--wallpaper .hud-dock { animation: none; }
 .hud--wallpaper .hud-credit { transform: translateY(-6px); }
 .hud-dock, .hud-credit, .hud-title { transition: opacity 0.5s ease, transform 0.5s ease; }
 

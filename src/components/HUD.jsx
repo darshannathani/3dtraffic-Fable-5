@@ -95,6 +95,21 @@ export default function HUD({
 
       <div className="hud-dock">
         <section className="hud-panel">
+          {/* The only way to put the panel away without a keyboard. H is fine
+              on a desktop and unreachable on a phone, where this scene is very
+              much worth seeing full-screen. */}
+          <button
+            type="button"
+            className="hud-dismiss"
+            onClick={() => setChrome(false)}
+            aria-label="Hide the panel"
+            title="Hide the panel"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M6 9.5 12 15.5 18 9.5" />
+            </svg>
+          </button>
+
           <div className="hud-status">
             <div className={`hud-source ${flow.mode === 'live' ? 'live' : ''}`}>
               <span className="dot" />
@@ -153,6 +168,9 @@ export default function HUD({
             ))}
           </div>
 
+          {/* Keyboard hints, for the pointers that have a keyboard behind
+              them. On a touch screen K and H name keys that do not exist, so
+              the CSS drops this and the chevron above is the whole story. */}
           <div className="hud-foot">
             <span>hold</span>
             <kbd>K</kbd>

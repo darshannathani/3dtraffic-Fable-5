@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useChunkLayers } from '../render/useChunkLayers.js'
+import { useWorld } from '../hooks/useWorld.jsx'
+import {
+  CELL_H, CELL_W, atlasV, boardSize, boardsFor, principalAngle,
+} from '../render/nameboards.js'
 
 /**
  * The city's buildings, built one chunk at a time.
@@ -75,21 +79,100 @@ function facadeTextures() {
   return { map: tex(cvMap), emis: tex(cvEmis) }
 }
 
-/** Rooftop name board texture (SATYAMEV ELITE style). */
-function nameTexture(text) {
+// ── rooftop name boards ───────────────────────────────────────────────
+//
+// Who gets a board, how big it is and which atlas row carries the text all
+// live in `render/nameboards.js`, where they can be tested. This is the part
+// that needs a canvas and a GPU: painting the atlas and hanging the geometry.
+
+/**
+ * One canvas holding every name this chunk will draw, a row each.
+ *
+ * The font shrinks to fit its cell rather than the board stretching to fit the
+ * font, so a long society name and a short one hang the same size on the
+ * skyline instead of one of them being drawn out to twice the width.
+ */
+function nameAtlas(names) {
   const cv = document.createElement('canvas')
-  cv.width = 512; cv.height = 64
+  cv.width = CELL_W
+  cv.height = CELL_H * names.length
   const g = cv.getContext('2d')
   g.fillStyle = '#141210'
-  g.fillRect(0, 0, 512, 64)
-  g.font = 'bold 34px Georgia, serif'
+  g.fillRect(0, 0, cv.width, cv.height)
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillStyle = '#ffe9c4'
-  g.fillText(text, 256, 34)
+
+  names.forEach((text, i) => {
+    let size = 34
+    while (size > 12) {
+      g.font = `bold ${size}px Georgia, serif`
+      if (g.measureText(text).width <= CELL_W - 24) break
+      size -= 2
+    }
+    g.fillStyle = '#ffe9c4'
+    g.fillText(text, CELL_W / 2, i * CELL_H + CELL_H / 2, CELL_W - 24)
+  })
+
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
   return t
+}
+
+/**
+ * Every named footprint this chunk drew, as one mesh.
+ *
+ * Only footprints the chunk actually EXTRUDED get a board: one hanging over a
+ * footprint the detail level culled is a sign floating in the air. Boards are
+ * taken biggest-first and capped, so the tile with 158 of them shows the ones
+ * that are landmarks rather than the ones that sort first.
+ */
+function buildNameBoards(layer, index, lod) {
+  const named = boardsFor(index.buildings, lod)
+  if (!named.length) return
+
+  const tex = nameAtlas(named.map(b => b.name))
+  const rows = named.length
+
+  const parts = []
+  named.forEach((b, i) => {
+    const { w, h } = boardSize(b.area)
+
+    // A plane, not a box: a box maps the same row onto its TOP face too, and
+    // this scene is usually looked at from above — the name would be smeared
+    // across the roof of its own sign.
+    const face = new THREE.PlaneGeometry(w, h)
+
+    // into this name's row of the atlas — see `atlasV` for why it counts from
+    // the far end
+    const uv = face.getAttribute('uv')
+    for (let k = 0; k < uv.count; k++) uv.setY(k, atlasV(i, rows, uv.getY(k)))
+
+    // The back of the sign, as its own front face — mirrored text would be
+    // worse than a blank, and `DoubleSide` is exactly what would give it.
+    const back = face.clone()
+    back.rotateY(Math.PI)
+
+    for (const geo of [face, back]) {
+      geo.rotateY(principalAngle(b.pts))
+      geo.translate(b.centroid[0], b.height + h / 2 + 0.4, b.centroid[1])
+      parts.push(geo)
+    }
+  })
+
+  const merged = mergeGeometries(parts)
+  parts.forEach(g => g.dispose())
+  if (!merged) { tex.dispose(); return }
+
+  const mat = new THREE.MeshLambertMaterial({
+    map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.4,
+  })
+  const mesh = new THREE.Mesh(merged, mat)
+  // how the night effect finds them: the materials are per chunk now, so it
+  // walks the live scene rather than holding a list that outlives eviction
+  mesh.userData.nameBoard = true
+  layer.add(mesh, { shared: true })
+  // a canvas texture never becomes a mesh, so nothing owns it automatically
+  layer.own([merged, mat, tex])
 }
 
 // brighter, varied city: cool concretes, clean whites, pale glass blues and a
@@ -150,7 +233,6 @@ function paint(geo, color) {
  */
 function createSharedAssets() {
   const tex = facadeTextures()
-  const nameTex = nameTexture('SATYAMEV ELITE')
 
   const facade = new THREE.MeshLambertMaterial({
     map: tex.map, emissiveMap: tex.emis, emissive: '#ffb168',
@@ -160,10 +242,6 @@ function createSharedAssets() {
   const shopfront = new THREE.MeshLambertMaterial({
     color: '#6b5a48', emissive: '#ffd898', emissiveIntensity: 0.3,
   })
-  const nameBoard = new THREE.MeshLambertMaterial({
-    map: nameTex, emissiveMap: nameTex, emissive: '#ffffff', emissiveIntensity: 0.4,
-  })
-
   // the ubiquitous Sintex drums on Ahmedabad roofs, one geometry for the lot
   const drum = new THREE.CylinderGeometry(0.9, 0.82, 1.5, 10)
   drum.translate(0, 1.15, 0)
@@ -174,9 +252,9 @@ function createSharedAssets() {
   stand.dispose()
   const tankMat = new THREE.MeshLambertMaterial({ color: '#ffffff' })
 
-  const all = [tex.map, tex.emis, nameTex, facade, roof, shopfront, nameBoard, tank, tankMat]
+  const all = [tex.map, tex.emis, facade, roof, shopfront, tank, tankMat]
   return {
-    mats: { facade, roof, shopfront, nameBoard },
+    mats: { facade, roof, shopfront },
     tank,
     tankMat,
     dispose: () => all.forEach(r => r.dispose()),
@@ -278,24 +356,15 @@ function buildChunk(layer, index, shared, lod) {
     layer.own(tanks)
   }
 
-  // rooftop name board on the real SATYAMEV ELITE (the hand-traced 13-floor
-  // office), not whichever complex happens to be biggest
-  // …if this chunk drew it at all: a board hanging over a footprint the
-  // detail level culled would be a sign floating in the air
-  const hero = index.buildings.find(
-    b => b.name === 'SATYAMEV ELITE' && b.area >= lod.minArea,
-  )
-  if (hero) {
-    const board = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 2.2, 0.4), shared.mats.nameBoard,
-    )
-    board.position.set(hero.centroid[0], hero.height + 1.6, hero.centroid[1])
-    layer.add(board, { shared: true })
-    layer.own(board.geometry)
-  }
+  // every named footprint this chunk drew, SATYAMEV ELITE among them rather
+  // than instead of them
+  buildNameBoards(layer, index, lod)
 }
 
 export default function Buildings({ env }) {
+  // `generation` ticks whenever the resident set changes, which is what tells
+  // the night effect below that there are new boards to light
+  const { generation } = useWorld()
   const shared = useMemo(() => createSharedAssets(), [])
   useEffect(() => () => shared.dispose(), [shared])
 
@@ -311,8 +380,12 @@ export default function Buildings({ env }) {
     const dusk = !!env?.dusk
     shared.mats.facade.emissiveIntensity = glow
     shared.mats.shopfront.emissiveIntensity = night ? 2.4 : dusk ? 1.3 : 0.25
-    shared.mats.nameBoard.emissiveIntensity = night ? 2.6 : dusk ? 1.6 : 0.35
-  }, [env?.windowGlow, env?.night, env?.dusk, shared])
+    // Name boards are lit per chunk, so this walks the live scene: a list held
+    // here would keep evicted chunks' materials alive and miss new ones.
+    root.traverse(o => {
+      if (o.userData.nameBoard) o.material.emissiveIntensity = night ? 2.6 : dusk ? 1.6 : 0.35
+    })
+  }, [env?.windowGlow, env?.night, env?.dusk, shared, root, generation])
 
   return <primitive key={root.uuid} object={root} />
 }

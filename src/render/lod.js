@@ -99,6 +99,7 @@ export const DETAIL = [
     lamps: true,
     pools: true,     // the light each lamp throws on the road
     markings: true,  // lane dashes, edges, zebras, kerbs, pavements
+    labels: true,    // rooftop name boards on the buildings OSM names
     minRoad: 8,      // shortest mapped street worth a ribbon, in metres
   },
   {
@@ -112,6 +113,9 @@ export const DETAIL = [
     lamps: true,
     pools: false,
     markings: false,
+    // a name is still worth reading from the next tile over; it stops being
+    // legible, not useful, so it goes at `distant` rather than here
+    labels: true,
     minRoad: 20,
   },
   {
@@ -125,6 +129,7 @@ export const DETAIL = [
     lamps: false,
     pools: false,
     markings: false,
+    labels: false,
     minRoad: 45,
   },
 ]

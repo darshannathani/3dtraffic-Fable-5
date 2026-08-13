@@ -20,6 +20,7 @@ more. What is left is at the bottom, under "Still outstanding".
 | `src/render/useChunkLayers.js` | `useChunkLayers(build)` — one layer per resident chunk, kept in step |
 | `src/render/scatter.js` | `chunkRandom(key)`, `scatterInBounds(bounds, …)`, `inBounds()` |
 | `src/render/planting.js` | `networkGreenery(net)`, `networkLamps(net)` — pure placement, tested |
+| `src/render/nameboards.js` | `boardsFor()`, `boardSize()`, `atlasV()`, `principalAngle()` — who gets a rooftop name and which atlas row carries it, tested |
 | `src/render/roadworks.js` | `roadPlan(net)`, `crossSection()`, `walk()`, `itemsIn()`, `ribbonRuns()` — pure placement, tested |
 | `src/sim/follow.js` | `follow(world, x, z, r)` — the ensure/rebase policy, tested |
 | `src/sim/travel.js` | `PAN_KEYS`, `groundBasis()`, `travelStep()` — how a held key moves the view, tested |
@@ -378,6 +379,14 @@ systematic line along a tile boundary is a seam.
   Per tile it is fine; over a whole city it is not. Keep it per tile — and
   build it once per chunk, via `useWorld().chunkIndex(key)`, not once per
   component.
+- **A CSS animation with `fill-mode: both` outranks the rule that hides the
+  thing.** `H` toggled `.hud--wallpaper` correctly from the day it was written,
+  and `.hud--wallpaper .hud-dock { opacity: 0 }` never once applied: `.hud-dock`
+  carries `animation: hudIn … both`, whose final keyframe is `opacity: 1`, and
+  animations beat plain author declarations in the cascade. The class was
+  landing on the element and doing nothing. `animation: none` in the wallpaper
+  rule hands control back. If a state class looks inert, check what is animating
+  the property before you check the JavaScript.
 - **A surface wound the wrong way is not a subtle bug, it is an invisible one.**
   Both road-ribbon builders in `Roads.jsx` indexed their triangles `(l0, l1,
   r0), (r0, l1, r1)`, which in a +Y-up scene winds clockwise from above — so
